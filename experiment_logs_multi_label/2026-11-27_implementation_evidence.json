@@ -1,0 +1,109 @@
+{
+  "plan_path": "/Users/liuyizhen/myproject/卒業研究・マルチラベル実験計画書/2026-11-27_卒業研究_新実験計画.docx",
+  "plan_sha256": "cde02ae5356561091b48fc113ff4c1714c86f2f611bba6e30a66cd60e6e3a6d7",
+  "code_sha256": "d3cf3adc9731ae298676158d68b9eab571b99e8a227f67bb2184c45a48aaf89a",
+  "tests": {
+    "test_methods": 8,
+    "passed": true,
+    "real_model_smoke_checks": 9,
+    "synthetic_base_fit_calls": 540
+  },
+  "dataset_audit": {
+    "source_registrations": {
+      "antioxidant": 1039,
+      "antimicrobial": 3306,
+      "toxic": 4414
+    },
+    "unique_before_exclusion": 8002,
+    "accepted": 7963,
+    "excluded": 39,
+    "positive_counts": {
+      "antioxidant": 995,
+      "antimicrobial": 3306,
+      "toxic": 4411
+    },
+    "patterns": {
+      "100": 990,
+      "010": 2559,
+      "001": 3667,
+      "011": 742,
+      "111": 2,
+      "110": 3
+    },
+    "zero_policy": "0 includes unrecorded/unknown; not necessarily measured negative",
+    "cached_label_disagreements": 0,
+    "features_reused_by_sequence": 7963,
+    "extra_feature_sequences": 0
+  },
+  "prepared_run": "results_multi_label/20261127_prepare_check",
+  "outer_sizes": [
+    {
+      "fold": 1,
+      "development": 7174,
+      "validation": 789
+    },
+    {
+      "fold": 2,
+      "development": 7168,
+      "validation": 795
+    },
+    {
+      "fold": 3,
+      "development": 7163,
+      "validation": 800
+    },
+    {
+      "fold": 4,
+      "development": 7157,
+      "validation": 806
+    },
+    {
+      "fold": 5,
+      "development": 7169,
+      "validation": 794
+    },
+    {
+      "fold": 6,
+      "development": 7174,
+      "validation": 789
+    },
+    {
+      "fold": 7,
+      "development": 7159,
+      "validation": 804
+    },
+    {
+      "fold": 8,
+      "development": 7171,
+      "validation": 792
+    },
+    {
+      "fold": 9,
+      "development": 7167,
+      "validation": 796
+    },
+    {
+      "fold": 10,
+      "development": 7165,
+      "validation": 798
+    }
+  ],
+  "real_data_training_performed": false,
+  "old_archive_current_path": "/Users/liuyizhen/myproject/multi-lable(before)",
+  "old_archive_unchanged": true,
+  "encoding_and_original_sources_unchanged": true,
+  "test_environment": {
+    "numpy": "2.3.5",
+    "scikit-learn": "1.9.1",
+    "iterative-stratification": "0.1.9",
+    "PyYAML": "6.0.4",
+    "joblib": "1.6.0",
+    "torch": "2.15.0",
+    "lightgbm": "4.7.0",
+    "catboost": "1.2.10",
+    "xgboost": "3.4.1",
+    "matplotlib": "3.11.2",
+    "openpyxl": "3.1.5"
+  },
+  "test_native_library_note": "The macOS test environment used DYLD_LIBRARY_PATH pointing to the OpenMP library bundled with the temporary torch installation. No global library was installed."
+}

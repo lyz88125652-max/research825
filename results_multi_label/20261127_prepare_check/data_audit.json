@@ -1,0 +1,27 @@
+{
+  "source_registrations": {
+    "antioxidant": 1039,
+    "antimicrobial": 3306,
+    "toxic": 4414
+  },
+  "unique_before_exclusion": 8002,
+  "accepted": 7963,
+  "excluded": 39,
+  "positive_counts": {
+    "antioxidant": 995,
+    "antimicrobial": 3306,
+    "toxic": 4411
+  },
+  "patterns": {
+    "100": 990,
+    "010": 2559,
+    "001": 3667,
+    "011": 742,
+    "111": 2,
+    "110": 3
+  },
+  "zero_policy": "0 includes unrecorded/unknown; not necessarily measured negative",
+  "cached_label_disagreements": 0,
+  "features_reused_by_sequence": 7963,
+  "extra_feature_sequences": 0
+}

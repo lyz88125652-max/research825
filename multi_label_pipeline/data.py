@@ -1,140 +1,120 @@
-"""Multi-label input/cache validation and iterative stratification."""
-
-import importlib.util
+"""Build labels afresh and align reusable ESM X by exact peptide sequence, never row position."""
+from dataclasses import dataclass
 from pathlib import Path
-
+import csv
+import hashlib
+from collections import Counter
 import numpy as np
+from . import LABELS
+from .storage import sha256, json_hash, load_npz
 
-from . import LABEL_NAMES
-
-
-def load_extractor(root):
-    spec = importlib.util.spec_from_file_location("esm2_shared_extractor", root / "ESM-2.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+RESIDUES = frozenset('ACDEFGHIKLMNPQRSTVWYXBZUO')
 
 
-def read_input(path, root):
-    extractor = load_extractor(root)
-    task, records, skipped = extractor.read_dataset(path, "multilabel")
-    if not records:
-        raise ValueError("No supported sequences remain.")
-    return extractor, records, skipped
+@dataclass
+class Dataset:
+    X: np.ndarray
+    y: np.ndarray
+    ids: np.ndarray
+    sequences: np.ndarray
+    records: list
+    excluded: list
+    audit: dict
+    hashes: dict
+    fingerprint: str
 
 
-def load_features(path, records):
-    with np.load(path, allow_pickle=False) as cache:
-        required = {"X", "y", "sequences", "source_rows", "label_names", "task"}
-        if not required.issubset(cache.files):
-            raise ValueError("Multi-label NPZ requires X, y, sequences, source_rows, label_names, task.")
-        if cache["task"].item() != "multilabel" or tuple(cache["label_names"].tolist()) != LABEL_NAMES:
-            raise ValueError("Feature task or label order is incompatible.")
-        X, y, sequences, rows = (cache[k] for k in ["X", "y", "sequences", "source_rows"])
-    n = len(records)
-    if X.shape != (n, 1280) or not np.issubdtype(X.dtype, np.floating) or not np.isfinite(X).all():
-        raise ValueError("Expected finite floating-point features of shape (N, 1280).")
-    if y.shape != (n, 3) or not np.isin(y, [0, 1]).all():
-        raise ValueError("Targets must be an (N, 3) binary matrix.")
-    if sequences.shape != (n,) or rows.shape != (n,) or not np.issubdtype(rows.dtype, np.integer):
-        raise ValueError("Sequence and source-row arrays must align with features.")
-    expected = [(r[0], r[1], tuple(r[2])) for r in records]
-    actual = [(int(row), str(seq), tuple(int(v) for v in label))
-              for row, seq, label in zip(rows, sequences, y)]
-    if actual != expected:
-        raise ValueError("Feature cache does not match CSV; use --reextract.")
-    if len(set(sequences)) != n:
-        raise ValueError("Duplicate sequences must be merged before splitting.")
-    return X.astype(np.float32), y.astype(np.int64), sequences, rows
+def sequence_error(s):
+    if not isinstance(s, str) or not s: return 'empty sequence'
+    if set(s) - RESIDUES: return 'unsupported characters or lowercase'
+    if len(s) > 1022: return 'length exceeds 1022; no truncation'
+    return None
 
 
-def validate_targets(y, minimum=1):
-    if y.ndim != 2 or y.shape[1] != 3 or not np.isin(y, [0, 1]).all():
-        raise ValueError("Expected a three-column binary target matrix.")
-    for i, label in enumerate(LABEL_NAMES):
-        positives = int(y[:, i].sum())
-        if min(positives, len(y) - positives) < minimum:
-            raise ValueError(f"{label} needs at least {minimum} positive and negative records.")
+def _source_rows(path):
+    with Path(path).open(newline='', encoding='utf-8-sig') as f:
+        rows = list(csv.reader(f))
+    start = 1 if rows and rows[0][0].lower() == 'sequence' else 0
+    for i, row in enumerate(rows[start:], start + 1):
+        if row and any(row): yield i, row[0]
 
 
-def make_holdout(y, sequences, seed, fraction=0.1):
-    from iterstrat.ml_stratifiers import MultilabelStratifiedShuffleSplit
-
-    if len(set(sequences)) != len(y):
-        raise ValueError("Expected one row per unique peptide sequence.")
-    validate_targets(y, 2)
-    split = MultilabelStratifiedShuffleSplit(n_splits=1, test_size=fraction, random_state=seed)
-    train, test = next(split.split(np.zeros(len(y)), y))
-    for indices in [train, test]:
-        validate_targets(y[indices])
-    if set(sequences[train]) & set(sequences[test]):
-        raise ValueError("Sequence leakage into holdout.")
-    return train, test
-
-
-def make_splits(y, sequences, folds, seed):
-    from iterstrat.ml_stratifiers import MultilabelStratifiedKFold
-
-    if folds < 2 or len(set(sequences)) != len(y):
-        raise ValueError("Need >=2 folds and unique input sequences.")
-    validate_targets(y, folds)
-    split = MultilabelStratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
-    result = list(split.split(np.zeros(len(y)), y))
-    seen = np.zeros(len(y), dtype=int)
-    for train, test in result:
-        validate_targets(y[train])
-        validate_targets(y[test])
-        if set(sequences[train]) & set(sequences[test]):
-            raise ValueError("Sequence leakage between CV partitions.")
-        seen[test] += 1
-    if not np.all(seen == 1):
-        raise ValueError("Every row must be evaluated once in CV.")
-    return result
-
-
-def frozen_splits(path, records, folds, seed, test_fraction):
-    """Create once or strictly reload an auditable sequence-aligned split manifest."""
-    import hashlib
-    import json
-    identity = [[int(row), str(sequence), list(target)] for row, sequence, target in records]
-    fingerprint = hashlib.sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
-    y = np.asarray([row[2] for row in records], dtype=np.int64)
-    sequences = np.asarray([row[1] for row in records])
-    expected = {"schema": 1, "dataset_sha256": fingerprint, "label_names": list(LABEL_NAMES),
-                "folds": folds, "seed": seed, "test_fraction": test_fraction}
-    if path.exists():
-        saved = json.loads(path.read_text())
-        if any(saved.get(key) != value for key, value in expected.items()):
-            raise ValueError("Frozen split manifest does not match dataset/settings; use a new split-file.")
+def read_records(cfg):
+    merged, hashes, counts = {}, {}, {}
+    path = cfg['data'].get('input_csv')
+    if path:
+        hashes['input_csv'] = sha256(path)
+        with Path(path).open(newline='', encoding='utf-8-sig') as f:
+            reader = csv.DictReader(f)
+            if not {'sequence', *LABELS}.issubset(reader.fieldnames or []): raise ValueError('Input needs sequence and the three label columns.')
+            for row in reader:
+                s = row['sequence']
+                if s in merged: raise ValueError('Merge duplicate sequences before supplying input_csv.')
+                if any(row[k] not in ['0', '1'] for k in LABELS): raise ValueError('All labels must be explicit 0/1.')
+                merged[s] = dict(row)
     else:
-        train, test = make_holdout(y, sequences, seed, test_fraction)
-        parts = make_splits(y[train], sequences[train], folds, seed)
-        saved = {**expected, "training_indices": train.tolist(), "test_indices": test.tolist(),
-                 "validation_indices": [validation.tolist() for _, validation in parts],
-                 "records": identity, "method": "iterative multilabel stratification; unique sequences"}
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("x", encoding="utf-8") as handle:
-            json.dump(saved, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-    if saved.get("records") != identity:
-        raise ValueError("Frozen split records were changed.")
-    def indices(values, upper):
-        if not isinstance(values, list) or any(type(i) is not int or i < 0 or i >= upper for i in values):
-            raise ValueError("Invalid split indices.")
-        if len(set(values)) != len(values): raise ValueError("Repeated split indices.")
-        return np.asarray(values, dtype=int)
-    train = indices(saved["training_indices"], len(y))
-    test = indices(saved["test_indices"], len(y))
-    if set(train) & set(test) or set(train) | set(test) != set(range(len(y))):
-        raise ValueError("Frozen holdout does not partition the dataset.")
-    if len(saved["validation_indices"]) != folds: raise ValueError("Wrong number of frozen folds.")
-    parts, seen = [], np.zeros(len(train), dtype=int)
-    for values in saved["validation_indices"]:
-        valid = indices(values, len(train))
-        fit = np.setdiff1d(np.arange(len(train)), valid)
-        for subset in [fit, valid]: validate_targets(y[train[subset]])
-        seen[valid] += 1
-        parts.append((fit, valid))
-    if not np.all(seen == 1): raise ValueError("Invalid frozen fold coverage.")
-    for subset in [train, test]: validate_targets(y[subset])
-    return train, test, parts, saved
+        for j, label in enumerate(LABELS):
+            path = cfg['data']['sources'][label]; hashes[label] = sha256(path)
+            counts[label] = 0
+            for row_number, s in _source_rows(path):
+                counts[label] += 1
+                if s not in merged: merged[s] = {'sequence': s, **dict.fromkeys(LABELS, '0')}
+                merged[s][label] = '1'
+                key = 'source_rows_' + label
+                merged[s][key] = ','.join(filter(None, [merged[s].get(key, ''), str(row_number)]))
+    records, excluded = [], []
+    for s in sorted(merged):
+        record = merged[s]
+        record['sample_id'] = record.get('sample_id') or 'pep_' + hashlib.sha256(s.encode()).hexdigest()[:20]
+        record['length'] = len(s)
+        record['source_files'] = record.get('source_files') or ';'.join(str(cfg['data']['sources'][label]) for label in LABELS
+                                           if record.get('source_rows_'+label)) or str(path or 'input_csv')
+        error = sequence_error(s)
+        if error: excluded.append({**record, 'reason': error})
+        else: records.append(record)
+    ids = [r['sample_id'] for r in records]
+    if not records or len(set(ids)) != len(ids): raise ValueError('Need nonempty unique sample IDs.')
+    audit = {'source_registrations': counts, 'unique_before_exclusion': len(merged),
+             'accepted': len(records), 'excluded': len(excluded),
+             'positive_counts': {k: sum(int(r[k]) for r in records) for k in LABELS},
+             'patterns': dict(Counter(''.join(r[k] for k in LABELS) for r in records)),
+             'zero_policy': '0 includes unrecorded/unknown; not necessarily measured negative'}
+    return records, excluded, audit, hashes
+
+
+def load_dataset(cfg):
+    records, excluded, audit, hashes = read_records(cfg)
+    if cfg['data'].get('cluster_csv'):
+        from .storage import read_csv
+        rows=read_csv(cfg['data']['cluster_csv'])
+        if any(not r.get('sample_id') or not r.get('cluster_id') for r in rows):
+            raise ValueError('Cluster CSV requires nonempty sample_id and cluster_id.')
+        mapping={r['sample_id']:r['cluster_id'] for r in rows}
+        if len(mapping)!=len(rows) or set(mapping)!={r['sample_id'] for r in records}:
+            raise ValueError('Cluster IDs must cover accepted sample IDs exactly once.')
+        for record in records: record['cluster_id']=mapping[record['sample_id']]
+        hashes['cluster_csv']=sha256(cfg['data']['cluster_csv'])
+        audit['cluster_validation']={'method':cfg['data']['cluster_method'],'clusters':len(set(mapping.values()))}
+    file = Path(cfg['data']['features']); metadata_path = file.with_suffix('.metadata.json')
+    from .storage import read_json
+    metadata = read_json(metadata_path)
+    if (metadata.get('model'), metadata.get('layer'), metadata.get('features'), metadata.get('pooling')) != (
+        'facebook/esm2_t33_650M_UR50D', 33, 1280, 'mean over residue tokens; exclude BOS, EOS and padding'):
+        raise ValueError('Feature metadata must describe ESM-2 650M layer 33 residue mean.')
+    arrays = load_npz(file)
+    X, seq = arrays['X'], arrays['sequences']
+    if X.shape != (len(seq), 1280) or X.dtype != np.float32 or not np.isfinite(X).all():
+        raise ValueError('Expected finite float32 ESM features of shape (N,1280).')
+    if seq.ndim != 1 or len(set(seq.tolist())) != len(seq): raise ValueError('Duplicate feature sequences.')
+    lookup = {str(s): i for i, s in enumerate(seq)}
+    if any(r['sequence'] not in lookup for r in records): raise ValueError('Some input peptides lack ESM features; extract them first.')
+    take = np.array([lookup[r['sequence']] for r in records])
+    y = np.asarray([[int(r[k]) for k in LABELS] for r in records], dtype=np.int64)
+    if 'y' in arrays and arrays['y'].shape == (len(seq), 3):
+        audit['cached_label_disagreements'] = int((arrays['y'][take] != y).sum())
+    audit['features_reused_by_sequence'] = len(records)
+    audit['extra_feature_sequences'] = len(seq) - len(records)
+    hashes.update(features=sha256(file), feature_metadata=sha256(metadata_path))
+    fingerprint = json_hash({'records': records, 'hashes': hashes})
+    return Dataset(X[take], y, np.asarray([r['sample_id'] for r in records]),
+                   np.asarray([r['sequence'] for r in records]), records, excluded, audit, hashes, fingerprint)

@@ -1,0 +1,22 @@
+schema_version: 1
+length_feature: log1p_length
+threshold: 0.5
+standard_scaler:
+  copy: true
+  with_mean: true
+  with_std: true
+lr:
+  C: 1.0
+  class_weight: balanced
+  dual: false
+  fit_intercept: true
+  intercept_scaling: 1
+  l1_ratio: 0.0
+  max_iter: 2000
+  n_jobs: null
+  penalty: l2
+  random_state: fit_seed
+  solver: lbfgs
+  tol: 0.0001
+  verbose: 0
+  warm_start: false

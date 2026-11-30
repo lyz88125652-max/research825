@@ -1,151 +1,206 @@
-# Multi-label ペプチド活性予測
+# マルチラベル実験：2026年11月30日版
 
-2026年11月17日の研究計画に対応し、単独9モデル、511通りの確率平均、Stacking、長さによる偏り、最終テストを分けて実行します。ESM-2のencodingと既存9モデルの構造は維持しています。本実装作業で実データの学習は実行していません。
+**操作を順に確認するマニュアル：** [Word版](manuals_multi_label/multi_label_manual_flow.docx) ／ [テキスト版](manuals_multi_label/multi_label_manual_flow.md)。実行手順、コードの役割、出力ファイルの読み方を章別に説明しています。
 
-## 入力と特徴量
+抗酸化・抗菌・毒性を別々の0/1として予測します。ESM-2 650Mの保存済み特徴量を利用し、Outer 10-fold × Inner 5-foldで、A＝最良単独、B＝最良複数モデルの確率平均、C＝Bと同じ構成のStacking + LRを比較します。
 
-入力は `data/multi-label.csv`。列順は `sequence,antioxidant,antimicrobial,toxic` です。1は活性の記録あり、0は未記録・未知または陰性で、確認済みの生物学的陰性とは限りません。同一配列を1件に統合し、複数活性を保持します。欠損ラベルと重複配列は入力エラーです。
-
-統合済み8,002配列のうち、特殊表記・小文字を含む39配列を除き、抽出対象は7,963配列です。複数活性747配列を保持します。陽性件数は抗酸化995、抗菌3,306、毒性4,411です。
-
-```bash
-python -m pip install -r requirements_multi_label.txt
-python ESM-2.py --task multilabel
-```
-
-ESM-2は `facebook/esm2_t33_650M_UR50D` の最終33層、残基平均、BOS・EOS・padding除外です。出力は `data/multi_label/multi_label_esm2_650M.npz`。キーはX（N×1280 float32）、y（N×3の0/1）、sequences、source_rows、label_names、task（multilabel）。互換用excel_rowsも保持します。
-
-既存のNPZ・metadata・除外一覧は上書き前に `data/multi_label/backups/日時/` へコピーします。入力ハッシュ・日時・ライブラリ版・新規抽出か再利用かをmetadataに保存します。encoding自体は変更していません。`--validate-only` は推論せず、別の `.validation.skipped.csv` に除外一覧を書きます。
-
-主実験は新規抽出が前提です。再利用件数があるmetadataでは学習開始時に停止します。探索目的で再利用する場合だけ、新しい実験の開始時に `--allow-reused-features` を指定してください。mainからの自動抽出は廃止しました。共通ESM-2.pyは旧multi-classの2列入力にも引き続き対応します。
+**今回の追加点は、外側予測の前に、全9モデル本体・前処理・メタLR・構成・閾値を保存して固定することです。** 保存したモデルは開発データの一部で再読込後の予測一致を確認します。外側では学習せず、予測と評価だけを行います。
 
 ## 実行手順
 
-Python 3.10以上で、プロジェクト直下から実行します。まず分割と設定を固定します。
+Python 3.12で検証しています。依存版は `requirements_multi_label.txt` に固定しました。別の版を利用する場合、全モデルのパラメータAPIを確認し、新しいrun-idで始めてください。
 
 ```bash
-python main_multi_label.py --stage prepare
-```
-
-この段階では特徴量がなくても構いません。表示されたrunフォルダを指定して続けます。
-
-```bash
-python main_multi_label.py --stage cv --run-dir results_multi_label/run_...
-python main_multi_label.py --stage ensemble --run-dir results_multi_label/run_...
-python main_multi_label.py --stage nested --run-dir results_multi_label/run_...
-python main_multi_label.py --stage bias --run-dir results_multi_label/run_...
-python main_multi_label.py --stage select --run-dir results_multi_label/run_...
-```
-
-構成を確定した後にだけ、独立テストを評価します。
-
-```bash
-python main_multi_label.py --stage final --run-dir results_multi_label/run_...
-```
-
-| stage | 処理 |
-|---|---|
-| prepare | 分割・設定・入力ハッシュの固定。抽出・学習なし |
-| cv | 単独モデルの共通CV・OOF保存。テスト評価なし |
-| ensemble | OOFから全非空部分集合を確率平均しランキング化。再学習なし |
-| nested | 内側OOFで選択・メタ学習、外側の未使用foldで比較 |
-| bias | 長さのみのLR、共通長範囲でのOOF評価、モデル間の誤り一致率・相関 |
-| select | 開発側の結果から最終構成と比較対象を保存 |
-| final | 固定した構成と事前指定した比較対象の独立テスト評価 |
-| all | cv → ensemble → nested → bias → select。finalを含まない |
-
-引数なしの実行は `--stage cv` と同じです。以前の「CV後すぐ独立テストまで評価する」動作から変更しました。最初から開発段階をまとめる場合は `python main_multi_label.py --stage all` を使います。
-
-まず3モデルで確認する場合の例です。
-
-```bash
-python main_multi_label.py --stage all --models cnn rf lightgbm --folds 3 --inner-folds 3 --top-k 3 --split-file data/multi_label/pilot_splits.json
-```
-
-3モデルは7通り、9モデルは単独9＋複数モデル502＝511通りです。既定は外側5分割・内側5分割・TOP10。内外CVは多くの再学習を伴うため、単独CVより時間がかかります。
-
-## 分割と再現性
-
-約10%を独立テストとして確保し、残り約90%で開発します。現在の入力では学習7,176件、テスト787件（約9.88%）。iterative stratificationで活性ごとの比率を考慮し、同一配列の漏洩を防ぎます。希少な組み合わせを削除して分割を成立させる処理はありません。
-
-分割は既定で `data/multi_label/splits_seed42_folds5.json` に一度だけ作成します。配列・ラベル・元位置・seed・fold数・テスト割合を照合して再利用し、各runにもコピーします。入力や分割設定を変える場合は新しい `--split-file` を指定します。
-
-設定は最初の実行で固定します。続きの実行では **`--run-dir` と `--stage` だけ**を指定し、モデルやハイパーパラメータはconfigから復元します。変更する場合は新規runにします。コード・入力・分割・特徴量・metadataのハッシュが変わった場合も同じrunの続行を止めます。元データのハッシュ、コミットID、ライブラリ版を記録します。
-
-prepare時点の特徴量ハッシュは未固定です。cvの前に新規抽出し、初めて特徴量を使う段階でハッシュとmetadataを固定できます。
-
-完了したfitの予測確率を、学習・予測データ、ラベル、seed、設定の指紋とともに `prediction_cache.npz` に保存します。同じstageの再実行では整合する予測キャッシュを再利用します。失敗は `failure.json` とstage状態に記録します。
-
-学習済みモデル自体（`model.joblib`、`model.pt`、`model.cbm`、`label_*.ubj`、`*_stacker.joblib`）は出力しません。CV・nested CV・最終testすべてに適用します。モデルはメモリ上で学習・予測し、予測確率・指標・Excel・図・学習履歴は保存します。新しい配列への推論には再学習が必要です。既存結果のモデルファイルは自動削除しません。
-
-## モデルとOOF
-
-| 選択名 | 初期設定 |
-|---|---|
-| cnn | 特徴量方向のCNN、3 logit、BCEWithLogitsLoss＋Sigmoid |
-| rf | 活性別RF、balanced_subsample、300木 |
-| lightgbm | 活性別binary、balanced、300木、学習率0.05 |
-| lr | 学習側で標準化、活性別L2 LR、C=1、balanced |
-| mlp | 全結合1280→256→64→3、GELU、Dropout 0.3、BCE＋Sigmoid |
-| chain | 標準化＋LRの連鎖、抗酸化→抗菌→毒性、内部3分割予測 |
-| catboost | MultiLogloss、300反復、深さ6、学習率0.05、重みなし |
-| xgboost | 活性別binary:logistic、300木、hist、学習率0.05、学習側で陽性重みを計算 |
-| svm | 学習側で標準化、RBF、C=1、gamma=scale、balanced、確率推定 |
-
-CNN・MLPは学習側の約20%でエポック数を選び、外側の学習部分全体で学習し直します。既定30エポック、patience 5、batch 64。CNNは平均ESMの座標方向を扱い、残基位置方向ではありません。
-
-3つの活性の確率は合計1にそろえません。既定閾値は各活性0.5で、000や111も予測できます。SVMも推定確率に共通閾値を適用するため、SVC自身のpredictと異なる場合があります。
-
-OOFは、自分の配列を学習していないfoldモデルの予測を元の順番に並べたものです。各モデルのCSVと、`development_predictions.npz` の `(学習件数,モデル数,3)` テンソルに保存します。配列・ラベル・モデル・元位置・foldの対応を検査します。
-
-## アンサンブルとStacking
-
-確率平均は活性ごとにモデルを等しく平均します。主順位はOOF Macro-F1、同点時はMacro AP、少ないモデル数、候補名の順です。TOP10に入らなくてもベスト単独と全モデル平均を残します。511通りを選ぶために使ったOOF成績は探索値であり、そのまま汎化性能とはしません。
-
-外側CVの各回では、外側の学習部分だけで内側OOFを作成します。そこで候補を選び、各ラベルkモデル分の確率を入力として3本のメタLRを学習します。ベースモデルを外側の学習部分全体で再学習し、外側の未使用foldで確率平均とStackingを比較します。同じ候補・同じfoldで差を保存します。
-
-メタLRは既定C=1、class_weightなし。`--meta-c` と `--meta-class-weight` で最初に固定します。現在は閾値・正則化・確率校正の自動探索をしません。他活性の確率を入力に追加する拡張もありません。
-
-`top_01` 等は候補選抜手順の順位です。外側foldごとに具体的なモデル構成が変わり得ます。各foldの構成と内外の学習・検証元位置を保存します。全体OOFに単純なCVを重ねてStackingを評価する実装ではありません。
-
-selectは外側CV平均Macro-F1、平均Macro AP、平均モデル数、roleとmethodの順で最終手順を選びます。学習90%全体のランキングで具体的な構成を固定します。外側CVで手順も選ぶため、最終確認には未使用テストが必要です。
-
-## 最終テスト
-
-`final_recipe.json` に構成・閾値・メタLR設定と選択用ファイルのハッシュを固定します。finalは選択構成、ベスト単独、全モデル平均を一括評価します。TOP10の確率平均とStackingの公平な比較は外側CVの表を使います。
-
-最終LRは学習90%全体のOOF、ベースモデルは90%全体で学習します。その後にテストを予測します。テスト結果で再選択しません。`final_access.json` で開始を記録し、同じrunのfinal再実行と開発段階への戻りを停止します。途中失敗もfailed_after_accessとして残し、テスト利用履歴を確認せず自動再実行しません。これは運用上の防止策で、テストデータを暗号化するものではありません。
-
-## 指標と出力
-
-主指標はMacro-F1。補助は活性別／Macro AP・ROC-AUC、Micro／Samples F1、Hamming loss、Subset Accuracy、Sensitivity、Specificity、Precision、MCC、Binary Log Loss、Brierです。Brierは `(確率−ラベル)^2` の平均を各活性で計算し、3活性を平均します。未定義AUC等はnull／空欄で、0埋めしません。
-
-| 保存先 | 内容 |
-|---|---|
-| run_config.json・splits.json | 固定設定とハッシュ、再利用する分割 |
-| data_audit.json・skipped_sequences.csv | 件数・組み合わせ・除外理由 |
-| holdout_assignments.csv・fold_assignments.csv | 元配列・ラベルに対応した分割 |
-| 各モデルのoof_predictions.csv | 正解3列・予測3列・確率3列・fold |
-| development_predictions.npz | 整列済み全モデルOOF |
-| model_comparison_cv.csv・development_summary.xlsx | 単独モデルのCV平均・SD・有効fold数 |
-| oof_roc.png・oof_pr.png・各モデルのoof_confusion_matrices.png | 開発OOFの評価図 |
-| CNN・MLPのloss_curves.png | 内部検証と学習の曲線 |
-| ensemble/ | ranking.csv、by_model_count.csv、summary.xlsx、k別成績と上位候補の図 |
-| nested/ | 各foldの内外分割・候補・比較表・平均SD・Stackingと平均のペア差の図 |
-| bias/ | 長さのみのLR、長さ分布、共通長範囲、誤りの一致率・相関 |
-| final_recipe.json | 学習側だけで固定した最終構成 |
-| final/ | 最終学習の予測キャッシュ・学習記録、テスト予測・指標・Excel・ROC・PR・混同行列 |
-
-共通長範囲は最初の `--length-range 最短 最長`、または学習側の陽性配列長範囲の共通部分で決めます。範囲内の既存OOFを再評価する処理であり、範囲内だけでモデルを学習し直す実験ではありません。
-
-類似配列クラスタ分割、実測陰性を追加した未知ラベルの扱い、確率校正、溶血性モデルは今後の発展課題です。現データのソース所属は活性ラベルの定義と交絡するため、単純な出典分類器を独立の根拠としては作成していません。
-
-## 検証と記録
-
-```bash
+python -m pip install -r requirements_multi_label.txt
 python -m unittest discover -s tests_multi_label -v
 ```
 
-テストは合成特徴量・モック・一時ファイルを使い、実ペプチドの性能値を作りません。[11月17日の実装対応](experiment_logs_multi_label/2026-11-17_research_plan_implementation.md) と [11月16日の集計ログ](experiment_logs_multi_label/2026-11-16_experiment_log.md) に経緯と状況を記録します。
+macOSでLightGBM／XGBoostの読込時に `libomp.dylib` が見つからない場合は、OpenMPランタイムの設定が必要です。通常は `brew install libomp` で用意できます。
 
-一次資料は [ESM](https://github.com/facebookresearch/esm)、[ClassifierChain](https://scikit-learn.org/stable/modules/generated/sklearn.multioutput.ClassifierChain.html)、[CatBoost MultiLogloss](https://catboost.ai/docs/en/concepts/loss-functions-multilabel-classification)、[XGBoost](https://xgboost.readthedocs.io/en/stable/python/python_api.html)、[iterative-stratification](https://github.com/trent-b/iterative-stratification) です。
+まず、モデルを学習せずにデータと分割を確認します。
+
+```bash
+python run_nested.py --config config.yaml --run-id 20261201 --stage prepare
+```
+
+次に外側fold 1で、保存・再読込・外側評価まで動作確認します。動作確認の性能を見て設定を調整する場合は、別の探索として記録してください。
+
+```bash
+python run_nested.py --config config.yaml --run-id 20261201 --outer-folds 1
+```
+
+同じrun-idで残りも実行します。すでに完了した学習や構成選択は、内容が一致するときだけ再利用します。
+
+```bash
+python run_nested.py --config config.yaml --run-id 20261201
+```
+
+全10fold完了後に集計されます。集計状態を確認する場合は次のコマンドです。
+
+```bash
+python run_nested.py --config config.yaml --run-id 20261201 --stage report
+```
+
+入力・特徴量・設定・コード・分割・学習ライブラリ版が変わった場合は、新しいrun-idを使います。11月27日のprepare結果は、新コードで再開する対象ではありません。
+
+## 1回の外側foldで行う処理
+
+1. 全データの約90%を開発用、約10%を今回の外側検証用とする。
+2. 開発用だけを内側5-foldに分け、9モデルのInner OOF確率Pを作る。
+3. Pから全511候補を順位付けし、A＝単独9候補の1位、B＝複数502候補の1位を選ぶ。
+4. Bと同じモデル集合・同じ列順で、3活性それぞれのメタLRを学習して保存する。
+5. Pではなく、開発用全件の元のESM特徴量Xとラベルyで9モデルを新規学習する。
+6. **全9モデルと前処理を保存・再読込し、開発用データで予測一致を確認する。構成・閾値・学習済み状態を凍結する。**
+7. 外側用Xから新しい確率Qを計算し、A・B・Cが同じQを利用する。モデル・前処理・メタLRが変わっていないことを確認する。
+8. 最後に外側の正解yを指標計算へ渡す。次の外側foldでは新たに学習する。
+
+外側foldを1〜10まで交代するので、各配列は外側検証に1回登場します。固定の追加ホールドアウトは置きません。分割を作るための層化以外では、外側のyを選択・学習・早期終了・閾値調整に使いません。
+
+## 設定を管理する場所
+
+| ファイル | 内容 |
+|---|---|
+| `config.yaml` | ラベル順、分割、seed、閾値、選択規則、メタLR、保存検査 |
+| `configs/model_params.yaml` | 全9モデルの構造・ハイパーパラメータ |
+| `configs/diagnostics.yaml` | 長さのみの補助分類器の固定設定 |
+| `configs/cluster_validation.example.yaml` | 類似配列クラスタ分割の追加実験用テンプレート |
+| `requirements_multi_label.txt` | パラメータAPIと動作を検証した依存版 |
+
+内側分割seedは **42＋外側番号（43〜52）**。ベースモデルの学習seedは `42 + 1000×外側番号 + 内側番号`、開発全体での再学習は内側番号を0とします。メタLRのseedは内側分割seedです。
+
+モデル設定は各ライブラリの公開コンストラクタの全キーを明示しています。`null` は「ライブラリのautoを使用する」という固定した選択です。CatBoostなどでデータ依存に解決される内部値は、fit後の `training.json` に保存してから凍結します。公開APIのキーが欠ける／版と合わない場合は、最初の学習前に停止します。未記入の設定を黙って補いません。
+
+候補選択は、内側OOF全体のMacro-F1降順 → Macro AP降順 → モデル数昇順 → 固定モデルID順。丸め前の値を使います。全体1位が単独でもBは2モデル以上です。Cの構成を別途探索しません。
+
+## データと9モデル
+
+元の3CSVを完全一致の配列で統合し、ラベルをORでまとめます。特殊記号等を含む配列を除外し、保存済みXを配列文字列で照合します。NPZに残る旧yは新しい教師として流用しません。
+
+- 元データ：`data/antioxidant_peptides.csv`、`data/naturalAMPs_APD2024a.csv`、`data/poisonous.csv`
+- ESM特徴量：`data/multi_label/multi_label_esm2_650M.npz`
+- 想定：8,002種類から39件を除外、7,963件。陽性は抗酸化995／抗菌3,306／毒性4,411件。
+- `dataset.csv`：sample_id、配列、長さ、元ファイル・元の行番号、3ラベルを記録。
+- 別の統合CSVを指定する場合：`data.input_csv` を設定。必須列は `sequence,antioxidant,antimicrobial,toxic`、sample_idは任意。
+
+| ID | 学習方法 |
+|---|---|
+| cnn | 1280次元の特徴量方向に畳み込み。3 logits、重み付きBCE、推論時sigmoid |
+| rf | 活性別のRandom Forest。balanced_subsample |
+| lightgbm | 活性別のLightGBM。balanced |
+| lr | 学習部分だけで標準化して活性別のLR |
+| mlp | 1280→256→64→3。重み付きBCE、推論時sigmoid |
+| chain | 標準化＋LRの連鎖。固定順0→1→2、fit内部の3-fold。後続には予測を渡す |
+| catboost | **活性別のCatBoost二値分類（Logloss）** |
+| xgboost | 活性別のXGBoost。fit対象内の0／陽性比で重みを決定 |
+| svm | 標準化＋活性別RBF SVM。確率化はfit対象の内部だけ |
+
+CNN／MLPは、そのfit対象だけを約8:2に分けてエポック数を選び、初期化し直してfit対象全件を学習します。内部検証のIDと履歴も保存します。3活性の出力は独立した確率で、合計が1になる制約はありません。
+
+0には未登録・未確認活性が含まれます。評価は登録ラベルとの一致であり、生物学的な陰性をすべて実測した評価ではありません。
+
+## コードの分類
+
+| 場所 | 役割 |
+|---|---|
+| `run_nested.py` | 主実験の入口 |
+| `multi_label_pipeline/data.py` / `splits.py` | 入力の統合・照合、分割・件数記録 |
+| `multi_label_pipeline/models/` | 9モデルの個別実装と共通fit／predict_proba API |
+| `multi_label_pipeline/oof.py` | 内側OOF、開発全体の再学習、工程の再開 |
+| `multi_label_pipeline/model_io.py` | モデル保存・再読込・学習済み状態の照合 |
+| `multi_label_pipeline/ensemble.py` | 全511候補と活性別メタLR |
+| `multi_label_pipeline/workflow.py` | 実行順序、全モデルの凍結、外側評価 |
+| `multi_label_pipeline/metrics.py` / `report.py` | 指標、10fold集計、考察用の図と表 |
+| `multi_label_pipeline/diagnostics.py` / `run_diagnostics.py` | 長さと取得元の補助分析 |
+| `tests_multi_label/` | 単体・統合・実際の9モデルのテスト |
+| `code_history/20261127/` | 変更前コードと設定のスナップショット |
+| `results_multi_label/` | 主実験の分割・学習モデル・結果 |
+| `analyses_multi_label/` | 補助分析の出力先 |
+| `experiment_logs_multi_label/` | Wordログ、テキスト、実装対応と検証記録 |
+
+共有の `ESM-2.py`、元CSV、encoding済みデータはそのまま利用します。旧実験は `../multi-lable(before)/` にあり、新コードからimportしません。
+
+## 保存ファイル
+
+`results_multi_label/<run-id>/` 以下に保存します。
+
+```text
+manifest.json / config.yaml / config.json / config_source.yaml
+model_parameters.json / training_environment.json / runtime.json
+dataset.csv / excluded_sequences.csv / data_audit.json
+splits/outer.csv / splits/split_counts.csv
+outer_01/ ... outer_10/
+    inner_splits.csv
+    inner_oof.npz / inner_status.json / single_metrics.csv
+    ranking.csv / selection.json / selection_status.json
+    meta/
+        meta_lr.joblib
+        antioxidant.joblib / antimicrobial.joblib / toxic.joblib
+        meta_coeff.csv / metadata.json / training_ids.csv / reload_check.json
+    inner/fold_01/<model>/ ...
+        predictions.npz / training_ids.csv / training.json / fit_status.json
+    refit/<model>/
+        model.joblib                 木・LR・Chain・SVMなど
+        weights.pt / model.json      CNN・MLP（state_dict）
+        preprocessor.joblib / bundle.json / reload_check.json
+        training_ids.csv / training.json / fit_status.json
+        history.csv / internal_split.csv    CNN・MLP
+    outer_freeze.json / base_invariance.json / meta_invariance.json
+    outer_predictions.npz / metrics.csv / status.json
+progress.json / status.json
+summary/                             全10fold完了後だけ
+    fold_metrics.csv / mean_sd.csv
+    comparison_by_fold.csv / paired_deltas.csv / paired_summary.csv
+    fold_selections.csv / selection_frequency.csv
+    meta_coefficients_all_folds.csv
+    outer_oof.npz / outer_oof_metrics.csv
+    prediction_and_error_correlations.csv
+    prediction_and_error_correlations_by_fold.csv
+    summary.xlsx / interpretation.json
+    *.png                            比較・ROC・PR・相関・係数の図
+```
+
+`inner_oof.npz` のPは `(n_dev,9,3)`、`write_counts` は `(n_dev,9)` で全部1であることを検査します。外側のQは `(n_test,9,3)`、A/B/Cの確率は `(n_test,3,3)`。対応するID・モデル順・ラベル順も同じNPZに入ります。
+
+内側モデル本体の保存は既定でOFFです。内側の予測、学習ID、設定、履歴は保存し、外側で使う全9モデル本体は必ず保存します。保存容量と学習時間を確保してください。ベース学習呼び出しは540回、メタLRは30本で、内部の二値学習・確率化・エポック選択はさらに加わります。
+
+## 評価と考察の出力
+
+主指標はMacro-F1、閾値0.5。Precision、Recall（Sensitivity）、Specificity、ROC-AUC、AP、Micro-F1、完全一致率、Hamming Loss、Brier、Log Loss、活性別TP／FP／FN／TN等を保存します。APはAverage Precisionであり、PR曲線の台形積分とは区別します。
+
+`mean_sd.csv` は外側foldの平均・標本SD（ddof=1）・最小・最大・有効fold数。`paired_summary.csv` は同じfoldのB−AとC−Bの平均・SD・正負・同点数です。SDを信頼区間とは呼びません。fold間の学習データは重なるので、独立した10実験とする単純な有意差検定は行いません。
+
+全Outer OOFを結合して再計算した指標は別に保存します。AUC／APは正解が1種類しかない場合にNA、F1等の0除算は0。モデル間のPearson／Spearman相関と誤判定Jaccardは、同じQからfold別・全体別に計算します。定数予測の相関や空の誤り集合のJaccardはNAです。メタ係数・切片の図では、未選択モデルを空欄で示します。係数を因果的な寄与とは解釈しません。
+
+## 補助分析
+
+長さのみの固定LR分類器は同じ外側IDで評価します。取得元別の指標は全10fold完了後のOuter OOFから集計します。補助分析によってA/B/Cを選び直しません。
+
+```bash
+python run_diagnostics.py --run-dir results_multi_label/20261201
+```
+
+出力は `analyses_multi_label/20261201/length_and_sources/`。学習前でも、prepare済みの分割だけを使って長さ分類器を評価できます。
+
+```bash
+python run_diagnostics.py --run-dir results_multi_label/20261201 --tasks length --analysis-id length_only
+```
+
+取得元グループは複数に属する場合があります。取得元はラベルの作成にも関係するため、取得元別の成績を独立した新規データの検証とは扱いません。
+
+類似配列の追加検証では、クラスタの作り方・identity・coverage・coverageの定義・ツール版・コマンドを事前に決め、`sample_id,cluster_id` のCSVを用意してください。`dataset.csv` の全採用IDを1回ずつ含めます。テンプレートのnullをすべて埋めてから、別runで実行します。
+
+```bash
+python run_nested.py --config configs/cluster_validation.example.yaml --run-id cluster_protocol01 --stage prepare
+```
+
+クラスタ全体のORラベルを層化し、同じクラスタが外側・内側の学習と検証にまたがらないことを確認します。クラスタサイズにより9:1からずれ得ます。閾値が未指定のため、今回クラスタ作成自体は実行していません。真に新しい外部データの検証と、研究後の運用モデル作成も別作業です。
+
+## 中断・再開
+
+各工程の完了ハッシュを検査します。内側OOF・構成選択・メタLR・全データ再学習が完了していれば、外側予測で中断しても学習せず再開します。完了済みファイルの改変や破損を検出した場合は停止します。
+
+`.run.lock` は同じrunへの同時書込を防ぎます。強制終了後に残った場合は、そのrunの処理が動いていないことを確認してから削除します。
+
+## 今回の検証と実験ログ
+
+コードの動作確認は合成データで行い、実データではprepareによる照合と分割の確認を行いました。新計画の実測性能は、本学習を実行した後に記録します。[実験ログ一覧](experiment_logs_multi_label/README.md) を参照してください。

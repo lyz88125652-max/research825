@@ -1,0 +1,22 @@
+test_cluster_metadata_is_complete_and_hashed (test_freeze.FreezeTests.test_cluster_metadata_is_complete_and_hashed) ... ok
+test_configuration_rejects_missing_model_or_label_order (test_freeze.FreezeTests.test_configuration_rejects_missing_model_or_label_order) ... ok
+test_group_disjoint_splits (test_freeze.FreezeTests.test_group_disjoint_splits) ... ok
+test_interruption_after_freeze_resumes_without_refit_or_meta_updates (test_freeze.FreezeTests.test_interruption_after_freeze_resumes_without_refit_or_meta_updates) ... ok
+test_length_only_baseline_uses_exact_prepared_outer_ids (test_freeze.FreezeTests.test_length_only_baseline_uses_exact_prepared_outer_ids) ... ok
+test_preflight_rejects_an_implicit_estimator_default (test_freeze.FreezeTests.test_preflight_rejects_an_implicit_estimator_default) ... ok
+test_repeated_oof_write_rejected (test_freeze.FreezeTests.test_repeated_oof_write_rejected) ... ok
+test_separate_prespecified_split_and_fit_seeds (test_freeze.FreezeTests.test_separate_prespecified_split_and_fit_seeds) ... ok
+test_spearman_and_undefined_diversity (test_freeze.FreezeTests.test_spearman_and_undefined_diversity) ... ok
+test_all_nine_model_interfaces (test_models.ModelTests.test_all_nine_model_interfaces) ... ok
+test_ten_by_five_pipeline_resume_leakage_and_integrity (test_new_plan.IntegrationTests.test_ten_by_five_pipeline_resume_leakage_and_integrity) ... ok
+test_all_511_subsets_and_fixed_id_tie_break (test_new_plan.UnitTests.test_all_511_subsets_and_fixed_id_tie_break) ... ok
+test_average_before_threshold (test_new_plan.UnitTests.test_average_before_threshold) ... ok
+test_dataset_uses_csv_labels_and_sequence_alignment (test_new_plan.UnitTests.test_dataset_uses_csv_labels_and_sequence_alignment) ... ok
+test_duplicate_ids_rejected (test_new_plan.UnitTests.test_duplicate_ids_rejected) ... ok
+test_metrics_na_and_fold_vs_pooled (test_new_plan.UnitTests.test_metrics_na_and_fold_vs_pooled) ... ok
+test_probability_and_order_validation (test_new_plan.UnitTests.test_probability_and_order_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 36.962s
+
+OK

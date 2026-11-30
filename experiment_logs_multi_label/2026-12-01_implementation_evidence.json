@@ -1,0 +1,181 @@
+{
+  "created_at": "2026-12-01T00:21:42.077769+09:00",
+  "plan_date": "2026-11-30",
+  "log_date": "2026-12-01",
+  "plan": {
+    "path": "/Users/liuyizhen/myproject/卒業研究・マルチラベル実験計画書/2026年11月30日版・研究計画書.docx",
+    "sha256": "3519df387786bbfac584daef73bd127ee7b272fbcd711ca375a42566ff3a8214"
+  },
+  "code_sha256": "940151a208fefc0d054355ed4b58db8efc7f0b19553a7edee3cb9f4b28f3cc26",
+  "config_sha256": "d22e7f1ad7dc1a2f98c5088c126ac8bb7c603f12b773af3f34db18a4b5df113b",
+  "dataset_sha256": "7ba6a1262317ac33d55840f0a5c38f151efe7f53bfef4df3d8a4d73dfef78e60",
+  "dataset_audit": {
+    "source_registrations": {
+      "antioxidant": 1039,
+      "antimicrobial": 3306,
+      "toxic": 4414
+    },
+    "unique_before_exclusion": 8002,
+    "accepted": 7963,
+    "excluded": 39,
+    "positive_counts": {
+      "antioxidant": 995,
+      "antimicrobial": 3306,
+      "toxic": 4411
+    },
+    "patterns": {
+      "100": 990,
+      "010": 2559,
+      "001": 3667,
+      "011": 742,
+      "111": 2,
+      "110": 3
+    },
+    "zero_policy": "0 includes unrecorded/unknown; not necessarily measured negative",
+    "cached_label_disagreements": 0,
+    "features_reused_by_sequence": 7963,
+    "extra_feature_sequences": 0
+  },
+  "feature_shape": [
+    7963,
+    1280
+  ],
+  "target_shape": [
+    7963,
+    3
+  ],
+  "outer_sizes": [
+    {
+      "fold": 1,
+      "development": 7174,
+      "validation": 789
+    },
+    {
+      "fold": 2,
+      "development": 7168,
+      "validation": 795
+    },
+    {
+      "fold": 3,
+      "development": 7163,
+      "validation": 800
+    },
+    {
+      "fold": 4,
+      "development": 7157,
+      "validation": 806
+    },
+    {
+      "fold": 5,
+      "development": 7169,
+      "validation": 794
+    },
+    {
+      "fold": 6,
+      "development": 7174,
+      "validation": 789
+    },
+    {
+      "fold": 7,
+      "development": 7159,
+      "validation": 804
+    },
+    {
+      "fold": 8,
+      "development": 7171,
+      "validation": 792
+    },
+    {
+      "fold": 9,
+      "development": 7167,
+      "validation": 796
+    },
+    {
+      "fold": 10,
+      "development": 7165,
+      "validation": 798
+    }
+  ],
+  "inner_split_seeds": [
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52
+  ],
+  "model_names": [
+    "cnn",
+    "rf",
+    "lightgbm",
+    "lr",
+    "mlp",
+    "chain",
+    "catboost",
+    "xgboost",
+    "svm"
+  ],
+  "label_names": [
+    "antioxidant",
+    "antimicrobial",
+    "toxic"
+  ],
+  "unit_tests": {
+    "passed": 17,
+    "seconds": 36.962,
+    "result": "OK",
+    "report": "validation/2026-12-01_unittest.txt",
+    "lightweight_pipeline_fit_calls": 540
+  },
+  "native_smoke": {
+    "passed": true,
+    "base_fit_calls": 54,
+    "inner_folds": 5,
+    "outer_folds_trained": [
+      1
+    ],
+    "all_nine_reload_checks_passed": true,
+    "max_reload_difference": 0.0,
+    "outer_base_parameters_unchanged": true,
+    "resume_files_identical": true,
+    "report": "validation/2026-12-01_native_smoke.json"
+  },
+  "actual_data_run": {
+    "path": "results_multi_label/20261201_prepare_check",
+    "stage": "prepare",
+    "fitted_models": 0,
+    "completed_outer_folds": [],
+    "feature_reextraction": false,
+    "new_research_performance_available": false
+  },
+  "preservation": {
+    "shared_files_checked": 18,
+    "shared_files_changed": [],
+    "old_code_files_checked": 27,
+    "old_code_files_changed": []
+  },
+  "versions": {
+    "numpy": "2.3.5",
+    "scikit-learn": "1.9.1",
+    "iterative-stratification": "0.1.9",
+    "PyYAML": "6.0.4",
+    "joblib": "1.6.0",
+    "torch": "2.15.0",
+    "lightgbm": "4.7.0",
+    "catboost": "1.2.10",
+    "xgboost": "3.4.1",
+    "matplotlib": "3.11.2",
+    "openpyxl": "3.1.5"
+  },
+  "supplemental": {
+    "length_and_source_code": "implemented and synthetic-tested, real data analysis not run",
+    "clusters": "group-disjoint splitting implemented and synthetic-tested; clustering algorithm/thresholds need prespecification",
+    "external_validation": "no new external data supplied; not run",
+    "operational_full_data_model": "optional after research evaluation; not trained"
+  },
+  "resume_audit": "Cached inner OOF verifies all inner training IDs, logs, predictions and fit statuses before reuse."
+}

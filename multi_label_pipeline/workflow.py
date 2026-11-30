@@ -1,304 +1,227 @@
-"""Stage-separated research workflow. Holdout evaluation is an explicit final step."""
-
-import argparse
-from collections import Counter
-import csv
-from datetime import datetime
-import hashlib
-import importlib
+"""Select on inner OOF, freeze all nine saved refits, then predict outer X once."""
+from datetime import datetime,timezone
 import importlib.metadata
-import json
+import platform
 from pathlib import Path
-import subprocess
 import sys
-
 import numpy as np
-from . import LABEL_NAMES
-from .data import frozen_splits, read_input, load_features
-from .evaluation import evaluate_cv, save_predictions, write_csv, write_json
-from .ensemble import rank_subsets, save_search, candidate_roles, average
-from .stacking import fit_stacker
-from .nested_evaluation import run_nested
-from .metrics import validate_probabilities
+import joblib
+import yaml
+from . import LABELS,METHODS
+from .config import inner_seed,fit_seed,validate_config
+from .data import load_dataset
+from .splits import save_splits,read_split,dataset_groups,assert_group_disjoint
+from .storage import (write_json,read_json,write_csv,save_npz,sha256,json_hash,code_hash,RunLock,artifact_hashes,write_bytes)
+from .models import make_model
+from .model_io import dump_joblib,load_model,state_fingerprint
+from .oof import build_inner_oof,fit_and_freeze,verify_artifacts
+from .ensemble import rank_subsets,select_candidates,average,LabelwiseStacker,SELECTION_RULE
+from .metrics import evaluate,metric_rows,validate_probabilities
 
 
-def sha256(path):
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024*1024), b""): digest.update(chunk)
-    return digest.hexdigest()
+def library_versions():
+    versions={}
+    for name in ['numpy','scikit-learn','iterative-stratification','PyYAML','joblib','torch','lightgbm','catboost','xgboost','matplotlib','openpyxl']:
+        try: versions[name]=importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError: versions[name]=None
+    return versions
 
 
-def code_hash(root):
-    digest = hashlib.sha256()
-    for file in sorted([root / "main_multi_label.py", root / "ESM-2.py", *(root / "multi_label_pipeline").glob("*.py")]):
-        digest.update(str(file.relative_to(root)).encode()); digest.update(file.read_bytes())
-    return digest.hexdigest()
-
-
-def persist_args(args):
-    return {key: str(value.resolve()) if isinstance(value, Path) else value for key, value in vars(args).items()}
-
-
-def restore_args(args):
-    config = json.loads((args.run_dir / "run_config.json").read_text())
-    values = config["arguments"]
-    for key in ["input", "features", "output_dir", "split_file", "run_dir", "reuse_features"]:
-        if values.get(key) is not None: values[key] = Path(values[key])
-    values.update(stage=args.stage, run_dir=args.run_dir, prepare_only=False)
-    return argparse.Namespace(**values), config
-
-
-def cache_trainer(name, trainer):
-    """Resume a completed fit only if its data, seed and fit parameters match."""
-    def cached(X, y, X_eval, groups, output, args, seed):
-        output.mkdir(parents=True, exist_ok=True)
-        digest = hashlib.sha256()
-        for values in [X, y, X_eval, groups]:
-            array = np.asarray(values)
-            digest.update(str(array.shape).encode()); digest.update(str(array.dtype).encode())
-            digest.update(array.tobytes())
-        settings = persist_args(args)
-        for key in ["stage", "run_dir", "output_dir", "prepare_only"]: settings.pop(key, None)
-        digest.update(json.dumps([name, seed, settings], sort_keys=True).encode())
-        fingerprint = digest.hexdigest()
-        path = output / "prediction_cache.npz"
-        if path.exists():
-            with np.load(path, allow_pickle=False) as saved:
-                if saved["fingerprint"].item() != fingerprint: raise ValueError("Training cache mismatch.")
-                p, details = saved["p"], json.loads(saved["details"].item())
-            return validate_probabilities(np.zeros((len(X_eval),3)), p), details
-        try:
-            p, details = trainer(X, y, X_eval, groups, output, args, seed)
-            p = validate_probabilities(np.zeros((len(X_eval),3)), p)
-            temporary = output / "prediction_cache.tmp.npz"
-            np.savez_compressed(temporary, p=p, fingerprint=np.asarray(fingerprint), details=np.asarray(json.dumps(details)))
-            temporary.replace(path)
-            return p, details
-        except Exception as exc:
-            write_json(output / "failure.json", {"model": name, "seed": seed, "error": str(exc)})
-            raise
-    return cached
-
-
-def read_development(output, y, sequences, rows, names):
-    path = output / "development_predictions.npz"
-    with np.load(path, allow_pickle=False) as saved:
-        for key, expected in [("y", y), ("sequences", sequences), ("source_rows", rows), ("model_names", names)]:
-            if not np.array_equal(saved[key], expected): raise ValueError("Development probability alignment mismatch.")
-        p, folds = saved["p"], saved["folds"]
-    from .ensemble import validate_tensor
-    return validate_tensor(y, p, names), folds
-
-
-def run_cv(X, y, sequences, rows, splits, output, args, trainers):
-    from .research_reporting import workbook, final_plots, neural_plots
-    summaries, predictions = [], []
-    for name in args.models:
-        summaries.append(evaluate_cv(name, trainers[name], X, y, sequences, rows, splits, output, args))
-        with (output / name / "oof_predictions.csv").open(newline="") as handle: records = list(csv.DictReader(handle))
-        if [int(record["source_row"]) for record in records] != rows.tolist(): raise ValueError("OOF row mismatch.")
-        predictions.append(np.array([[float(record["prob_" + label]) for label in LABEL_NAMES] for record in records]))
-    fold_ids = np.zeros(len(y), dtype=int)
-    for fold, (_, valid) in enumerate(splits, 1): fold_ids[valid] = fold
-    np.savez_compressed(output / "development_predictions.npz", p=np.stack(predictions, axis=1), y=y,
-                        sequences=sequences, source_rows=rows, model_names=np.asarray(args.models), folds=fold_ids)
-    write_csv(output / "model_comparison_cv.csv", list(summaries[0]), summaries)
-    workbook(output / "development_summary.xlsx", {"CV": summaries}, ["Development CV only; holdout not accessed."])
-    final_plots(output, {name:(y, p) for name,p in zip(args.models,predictions)}, prefix="oof_")
-    neural_plots(output,args.models)
-
-
-def search(output, y, sequences, rows, args):
-    from .research_reporting import plot_search, workbook
-    p, _ = read_development(output, y, sequences, rows, args.models)
-    ranking = rank_subsets(y, p, args.models, args.threshold)
-    by_k = save_search(output / "ensemble", ranking, args.models, args.top_k)
-    plot_search(output / "ensemble", ranking, by_k)
-    workbook(output / "ensemble/summary.xlsx", {"Ranking": ranking, "By_model_count": by_k},
-             ["OOF search ranking is selection-biased. Use nested CV and the locked final test for evaluation."])
-    return ranking
-
-
-def select_recipe(output, y, sequences, rows, args):
-    read_development(output, y, sequences, rows, args.models)
-    with (output / "ensemble/ranking.csv").open(newline="") as handle:
-        ranking = list(csv.DictReader(handle))
-    # Ranking order is already fixed by the ensemble stage; do not re-sort strings.
-    roles = {f"top_{i:02}": row["candidate"].split("+") for i, row in enumerate(ranking[:args.top_k],1)}
-    roles["best_single"] = next(row["candidate"].split("+") for row in ranking if int(row["model_count"]) == 1)
-    roles["all_models"] = args.models
-    nested = json.loads((output / "nested/summary.json").read_text())
-    candidates = [row for row in nested if row["role"] in roles]
-    if not candidates: raise ValueError("No nested comparison available.")
-    winner = min(candidates, key=lambda row: (-row["f1_macro_mean"],
-        -(row["average_precision_macro_mean"] if row["average_precision_macro_mean"] is not None else -1),
-        row["mean_model_count"], row["role"], row["method"]))
-    recipe = {"schema": 1, "selected": {"role": winner["role"], "method": winner["method"],
-                                         "models": roles[winner["role"]]},
-              "baselines": {"best_single": roles["best_single"], "all_models": roles["all_models"]},
-              "threshold": args.threshold, "meta_c": args.meta_c, "meta_class_weight": args.meta_class_weight,
-              "selection_rule": "nested mean Macro-F1, mean Macro AP, mean model count, role and method",
-              "test_used": False,
-              "artifacts": {name: sha256(output / name) for name in ["run_config.json", "splits.json",
-                  "development_predictions.npz", "ensemble/ranking.csv", "nested/summary.json"]}}
-    if (output / "final_access.json").exists(): raise ValueError("Cannot reselect after final test access.")
-    write_json(output / "final_recipe.json", recipe)
-    return recipe
-
-
-def run_final(X, y, sequences, rows, train, test, output, args, trainers):
-    """No selection uses holdout labels. Require a sealed recipe and one-time access marker."""
-    from .research_reporting import final_plots, workbook
-    recipe = json.loads((output / "final_recipe.json").read_text())
-    for path, digest in recipe["artifacts"].items():
-        if sha256(output / path) != digest: raise ValueError("Final recipe artifact changed: " + path)
-    if recipe["threshold"] != args.threshold or recipe["meta_c"] != args.meta_c or recipe["meta_class_weight"] != args.meta_class_weight:
-        raise ValueError("Final recipe settings changed.")
-    p, _ = read_development(output, y[train], sequences[train], rows[train], args.models)
-    definitions = {"selected": recipe["selected"],
-                   **{role: {"method": "voting", "models": subset} for role, subset in recipe["baselines"].items()}}
-    # Fit the meta-model before touching holdout features or labels.
-    meta, columns = None, None
-    if definitions["selected"]["method"] == "stacking":
-        meta, columns = fit_stacker(p, y[train], args.models, definitions["selected"]["models"], args, args.seed)
-    marker = output / "final_access.json"
-    with marker.open("x", encoding="utf-8") as handle:
-        json.dump({"status": "started", "recipe_sha256": sha256(output / "final_recipe.json"),
-                   "timestamp": datetime.now().astimezone().isoformat()}, handle, indent=2)
-    destination = output / "final"; destination.mkdir()
-    try:
-        base_p = np.empty((len(test), len(args.models), 3))
-        for index, name in enumerate(args.models):
-            folder = destination / "base_models" / name; folder.mkdir(parents=True)
-            values, details = trainers[name](X[train], y[train], X[test], sequences[train], folder, args, args.seed)
-            base_p[:, index] = validate_probabilities(y[test], values)
-            write_json(folder / "training.json", details)
-        results, plotted = [], {}
-        for role, definition in definitions.items():
-            if role == "selected" and meta is not None:
-                values = meta.predict_proba(base_p[:, columns], definition["models"])
-            else: values = average(base_p, args.models, definition["models"])
-            folder = destination / role; folder.mkdir()
-            metrics, _ = save_predictions(folder, "test_", y[test], values, sequences[test], rows[test], args.threshold)
-            results.append({"model": role, "method": definition["method"], "candidate": "+".join(definition["models"]), **metrics})
-            plotted[role] = y[test], values
-        write_csv(destination / "comparison.csv", list(results[0]), results)
-        workbook(destination / "summary.xlsx", {"Final_test": results}, ["Frozen selected procedure and prespecified baselines. Do not select again on this table."])
-        final_plots(destination, plotted)
-        write_json(marker, {"status": "complete", "recipe_sha256": sha256(output / "final_recipe.json"),
-                            "test_rows": len(test), "timestamp": datetime.now().astimezone().isoformat()})
-    except Exception as exc:
-        write_json(marker, {"status": "failed_after_access", "error": str(exc),
-                            "interpretation": "Do not automatically rerun or reselect using this holdout."})
-        raise
-
-
-def run(args, root, registry, supplied_trainers=None):
-    from .research_reporting import plot_nested, workbook, plot_length
-    from .length_baseline import analyze_lengths, error_diversity
-    if args.run_dir:
-        args, config = restore_args(args)
-        output = args.run_dir
-        if config["code_sha256"] != code_hash(root): raise ValueError("Code changed since run creation; start a new run.")
-        if config["input_sha256"] != sha256(args.input): raise ValueError("Input changed since run creation.")
+def prepare(folder,data,cfg,root,config_path):
+    identity={'schema':2,'dataset':data.fingerprint,'config':json_hash(cfg),'code':code_hash(root)}
+    manifest=folder/'manifest.json'
+    if manifest.exists():
+        saved=read_json(manifest)
+        if saved['identity']!=identity: raise ValueError('Input, features, config or code changed. Use a new run_id.')
+        verify_artifacts(folder,saved['frozen_artifacts'])
     else:
-        if args.stage not in {"prepare", "cv", "all"}: raise ValueError("This stage requires --run-dir.")
-        if args.reextract or args.reuse_features or args.no_feature_reuse:
-            raise ValueError("Run ESM-2.py separately to prepare features before starting the experiment.")
-        if args.split_file is None:
-            args.split_file = root / f"data/multi_label/splits_seed{args.seed}_folds{args.folds}.json"
-        output = args.output_dir / datetime.now().strftime("run_%Y%m%d_%H%M%S_%f")
-        output.mkdir(parents=True)
-        args.run_dir = output
-        config = None
-    extractor, records, skipped = read_input(args.input, root)
-    y = np.asarray([record[2] for record in records], dtype=np.int64)
-    sequences = np.asarray([record[1] for record in records]); rows = np.asarray([record[0] for record in records])
-    manifest_path = output / "splits.json" if config else args.split_file
-    train, test, splits, manifest = frozen_splits(manifest_path, records, args.folds, args.seed, args.test_fraction)
-    if config is None:
-        write_json(output / "splits.json", manifest)
-        versions = {}
-        for package in ["numpy", "scikit-learn", "torch", "transformers", "iterative-stratification", "lightgbm", "catboost", "xgboost", "matplotlib", "openpyxl"]:
-            try: versions[package] = importlib.metadata.version(package)
-            except importlib.metadata.PackageNotFoundError: pass
-        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, text=True, capture_output=True)
-        config = {"schema": 2, "arguments": persist_args(args), "input_sha256": sha256(args.input),
-                  "code_sha256": code_hash(root), "split_sha256": sha256(output / "splits.json"),
-                  "features_sha256": None, "versions": versions, "commit": commit.stdout.strip() or None,
-                  "label_names": list(LABEL_NAMES), "training_rows": len(train), "test_rows": len(test),
-                  "label_policy": "recorded positive=1; negative/unrecorded/unknown=0", "threshold": args.threshold}
-        config["reference_source_sha256"] = {
-            name: sha256(root/"data"/name) for name in ["antioxidant_peptides.csv", "naturalAMPs_APD2024a.csv", "poisonous.csv"]
-            if args.input.resolve() == (root/"data/multi-label.csv").resolve() and (root/"data"/name).exists()}
-        write_json(output / "run_config.json", config)
-        extractor.write_skipped(output / "skipped_sequences.csv", skipped, "multilabel")
-        write_json(output / "data_audit.json", {"input_records": len(records)+len(skipped), "accepted_records": len(records),
-            "unsupported_records": len(skipped), "retained_multi_activity_records": int((y.sum(1)>1).sum()),
-            "label_names": list(LABEL_NAMES), "positive_counts": dict(zip(LABEL_NAMES,y.sum(0).tolist())),
-            "combinations": dict(Counter("".join(map(str,target)) for target in y.tolist()))})
-        fields = ["source_row", "sequence", *LABEL_NAMES]
-        def assignment(index):
-            return {"source_row": int(rows[index]), "sequence": str(sequences[index]), **dict(zip(LABEL_NAMES,y[index].tolist()))}
-        training_set = set(train)
-        write_csv(output / "holdout_assignments.csv", [*fields,"split"],
-                  [{**assignment(i),"split":"training" if i in training_set else "test"} for i in range(len(y))])
-        write_csv(output / "fold_assignments.csv", [*fields,"fold"],
-                  [{**assignment(train[i]),"fold":fold} for fold,(_,valid) in enumerate(splits,1) for i in valid])
-    elif sha256(output / "splits.json") != config["split_sha256"]:
-        raise ValueError("Run split manifest was changed.")
-    print(f"Run: {output}\nAccepted={len(y)} training={len(train)} locked_test={len(test)}", flush=True)
-    if args.stage == "prepare": return output
-    if not args.features.exists(): raise ValueError("Features missing. Run ESM-2.py first; no automatic extraction.")
-    metadata_path = args.features.with_suffix(".metadata.json")
-    if not metadata_path.exists(): raise ValueError("Feature metadata missing; extract with ESM-2.py first.")
-    metadata = json.loads(metadata_path.read_text())
-    if metadata.get("model") != "facebook/esm2_t33_650M_UR50D" or metadata.get("layer") != 33 or metadata.get("features") != 1280:
-        raise ValueError("Feature metadata does not describe the planned ESM-2 650M layer 33 embeddings.")
-    if metadata.get("pooling") != "mean over residue tokens; exclude BOS, EOS and padding":
-        raise ValueError("Feature pooling metadata mismatch.")
-    if metadata.get("reused_records", 0) and not args.allow_reused_features:
-        raise ValueError("Plan requires fresh ESM-2 extraction; this cache reports reused records. Use ESM-2.py or explicitly --allow-reused-features for a separate exploratory run.")
-    if metadata.get("input_sha256") and metadata["input_sha256"] != sha256(args.input):
-        raise ValueError("Feature metadata input hash mismatch.")
-    feature_hash = sha256(args.features)
-    if config["features_sha256"] is not None and feature_hash != config["features_sha256"]:
-        raise ValueError("Features changed since run creation.")
-    metadata_hash = sha256(metadata_path)
-    if config.get("feature_metadata_sha256") and metadata_hash != config["feature_metadata_sha256"]:
-        raise ValueError("Feature metadata changed since run creation.")
-    if config["features_sha256"] is None:
-        config.update(features_sha256=feature_hash, feature_metadata_sha256=metadata_hash, feature_metadata=metadata)
-        write_json(output / "run_config.json", config)
-    X, _, _, _ = load_features(args.features, records)
-    if supplied_trainers is None:
-        supplied_trainers = {}
-        if args.stage in {"cv","nested","all","final"}:
-            supplied_trainers = {name: importlib.import_module("multi_label_pipeline."+registry[name]).train_predict for name in args.models}
-        if args.stage in {"bias", "all"}:
-            supplied_trainers["length_lr"] = importlib.import_module("multi_label_pipeline.logistic_regression").train_predict
-    trainers = {name: cache_trainer(name, trainer) for name,trainer in supplied_trainers.items()}
-    stages = ["cv", "ensemble", "nested", "bias", "select"] if args.stage == "all" else [args.stage]
-    for stage in stages:
-        if (output / "final_access.json").exists() and stage != "final": raise ValueError("Development is sealed after final access.")
-        print("Stage: "+stage, flush=True)
-        try:
-            if stage == "cv": run_cv(X[train],y[train],sequences[train],rows[train],splits,output,args,trainers)
-            elif stage == "ensemble": search(output,y[train],sequences[train],rows[train],args)
-            elif stage == "nested":
-                summaries = run_nested(X[train],y[train],sequences[train],rows[train],args.models,splits,output/"nested",args,trainers)
-                plot_nested(output/"nested")
-                workbook(output/"nested/summary.xlsx",{"Outer_CV":summaries},["Ranks refer to selection procedures; subsets may differ by outer fold."])
-            elif stage == "select": select_recipe(output,y[train],sequences[train],rows[train],args)
-            elif stage == "final": run_final(X,y,sequences,rows,train,test,output,args,trainers)
-            elif stage == "bias":
-                p,_ = read_development(output,y[train],sequences[train],rows[train],args.models)
-                lengths = analyze_lengths(y[train],sequences[train],rows[train],p,args.models,splits,output/"bias",args,trainers["length_lr"])
-                error_diversity(y[train],p,args.models,args.threshold,output/"bias")
-                plot_length(output/"bias",lengths,y[train])
-            write_json(output/f"stage_{stage}.json",{"status":"complete","holdout_used":stage=="final"})
-        except Exception as exc:
-            write_json(output/f"stage_{stage}.json",{"status":"failed","error":str(exc)})
-            raise
-    return output
+        if any(p.name!='.run.lock' for p in folder.iterdir()): raise ValueError('Incomplete run initialization; use a new run_id.')
+        write_json(folder/'config.json',cfg)
+        write_bytes(folder/'config.yaml',yaml.safe_dump(cfg,allow_unicode=True,sort_keys=False).encode())
+        write_bytes(folder/'config_source.yaml',Path(config_path).read_bytes())
+        write_json(folder/'model_parameters.json',cfg['model_params'])
+        write_csv(folder/'dataset.csv',data.records)
+        write_csv(folder/'excluded_sequences.csv',data.excluded,fields=list(dict.fromkeys(k for r in data.excluded for k in r)) or ['sequence','reason'])
+        write_json(folder/'data_audit.json',data.audit);save_splits(folder,data,cfg)
+        frozen=[folder/p for p in ['config.json','config.yaml','config_source.yaml','model_parameters.json','dataset.csv',
+                'excluded_sequences.csv','data_audit.json','splits/outer.csv','splits/split_counts.csv']]
+        frozen+=sorted(folder.glob('outer_*/inner_splits.csv'))
+        write_json(manifest,{'identity':identity,'created_at':datetime.now(timezone.utc).isoformat(),
+            'source_hashes':data.hashes,'versions':library_versions(),'label_names':list(LABELS),
+            'model_names':cfg['experiment']['models'],'fixed_extra_holdout':False,'selection_rule':SELECTION_RULE,
+            'validation':'cluster_disjoint_supplemental' if cfg['data'].get('cluster_csv') else 'iterative_stratified_outer10_inner5',
+            'cluster_method':cfg['data'].get('cluster_method'),'prediction_threshold':.5,'zero_division':0,
+            'undefined_auc_ap':'NA if either registered class is absent; do not fill with zero',
+            'parameter_policy':'All public constructor keys are declared; null means explicit library auto. Resolved engine settings are saved in training.json before outer prediction.',
+            'frozen_artifacts':{str(p.relative_to(folder)):sha256(p) for p in frozen}})
+    outer=read_split(folder/'splits/outer.csv',data.ids,data.y,cfg['experiment']['outer_folds'],'outer_fold')
+    groups=dataset_groups(data)
+    if groups is not None: assert_group_disjoint(outer,groups)
+    for k,(dev,test) in enumerate(outer,1):
+        inner=read_split(folder/f'outer_{k:02}/inner_splits.csv',data.ids[dev],data.y[dev],cfg['experiment']['inner_folds'],'inner_fold')
+        if groups is not None: assert_group_disjoint(inner,groups[dev])
+    return outer
+
+
+def check_complete(folder):
+    if not (folder/'status.json').exists(): return False
+    status=read_json(folder/'status.json')
+    if status.get('status')!='complete': return False
+    verify_artifacts(folder,status['artifacts']);return True
+
+
+def _selection_and_meta(data,dev,p,fold,cfg,folder):
+    status=folder/'selection_status.json';names=cfg['experiment']['models'];threshold=cfg['experiment']['threshold']
+    signature=json_hash({'inner_oof':sha256(folder/'inner_oof.npz'),'meta':cfg['meta_lr'],
+                         'model_names':names,'threshold':threshold,'seed':inner_seed(cfg,fold)})
+    if status.exists() and read_json(status).get('status')=='complete':
+        cached=read_json(status)
+        if cached['signature']!=signature: raise ValueError('Selection identity mismatch.')
+        verify_artifacts(folder,cached['artifacts'])
+        return read_json(folder/'selection.json'),joblib.load(folder/'meta/meta_lr.joblib')
+    ranking=rank_subsets(p,data.y[dev],names,threshold);write_csv(folder/'ranking.csv',ranking)
+    single,subset=select_candidates(ranking);columns=[names.index(n) for n in subset]
+    meta=LabelwiseStacker(cfg['meta_lr'],inner_seed(cfg,fold)).fit(p[:,columns],data.y[dev],subset)
+    destination=folder/'meta';destination.mkdir(exist_ok=True)
+    dump_joblib(meta,destination/'meta_lr.joblib')
+    for label,model in zip(LABELS,meta.estimators_): dump_joblib(model,destination/(label+'.joblib'))
+    coeff=[]
+    for record in meta.coefficients():
+        for j,(name,value) in enumerate(zip(subset,record['coef'])):
+            coeff.append({'outer_fold':fold,'label':record['label'],'feature_index':j,'model':name,
+                          'coefficient':value,'intercept':record['intercept']})
+    write_csv(destination/'meta_coeff.csv',coeff)
+    write_csv(destination/'training_ids.csv',[{'sample_id':str(s)} for s in data.ids[dev]])
+    write_json(destination/'metadata.json',{'model_names':subset,'label_names':list(LABELS),
+        'settings':cfg['meta_lr'],'seed':inner_seed(cfg,fold),'convergence':meta.convergence_,
+        'fingerprint':meta.fingerprint(),'input':'selected columns of inner OOF, not outer Q',
+        'training_ids_sha256':sha256(destination/'training_ids.csv')})
+    loaded=joblib.load(destination/'meta_lr.joblib')
+    probe=p[:min(16,len(p)),columns]
+    difference=float(np.max(np.abs(meta.predict_proba(probe,subset)-loaded.predict_proba(probe,subset))))
+    if difference>cfg['artifacts']['prediction_atol'] or loaded.fingerprint()!=meta.fingerprint():
+        raise ValueError('Reloaded meta model does not match.')
+    write_json(destination/'reload_check.json',{'passed':True,'max_absolute_difference':difference,'probe_partition':'development_inner_oof'})
+    selection={'A':single,'S':subset,'B':subset,'C':subset,'global_best':ranking[0]['candidate'].split('+'),
+        'global_best_is_single':ranking[0]['model_count']==1,'selection_rule':SELECTION_RULE,
+        'model_names':names,'label_names':list(LABELS),'threshold':threshold,'meta_settings':cfg['meta_lr'],
+        'meta_fingerprint':meta.fingerprint(),'meta_warnings':meta.warnings_,'outer_labels_used_for_selection':False,
+        'references':{'inner_oof.npz':sha256(folder/'inner_oof.npz'),'ranking.csv':sha256(folder/'ranking.csv'),
+                      'meta/meta_lr.joblib':sha256(destination/'meta_lr.joblib')}}
+    write_json(folder/'selection.json',selection)
+    hashes={str(path.relative_to(folder)):sha256(path) for path in destination.rglob('*') if path.is_file()}
+    hashes.update({p:sha256(folder/p) for p in ['selection.json','ranking.csv']})
+    write_json(status,{'status':'complete','signature':signature,'artifacts':hashes})
+    return selection,loaded
+
+
+def _freeze(folder,names,selection):
+    path=folder/'outer_freeze.json'
+    if path.exists():
+        frozen=read_json(path);verify_artifacts(folder,frozen['artifacts'])
+        if frozen['model_names']!=names or frozen['meta_fingerprint']!=selection['meta_fingerprint']:
+            raise ValueError('Outer freeze model/meta order mismatch.')
+        return frozen
+    files=[folder/'selection.json',folder/'selection_status.json',folder/'ranking.csv',folder/'inner_oof.npz']
+    for subfolder in ['meta','refit']: files.extend(p for p in (folder/subfolder).rglob('*') if p.is_file() and not p.name.endswith('.tmp'))
+    frozen={'created_at':datetime.now(timezone.utc).isoformat(),'model_names':names,'label_names':list(LABELS),
+        'threshold':selection['threshold'],'meta_fingerprint':selection['meta_fingerprint'],
+        'learned_states':{n:read_json(folder/'refit'/n/'bundle.json')['learned_state'] for n in names},
+        'all_models_saved_before_outer_prediction':True,
+        'artifacts':{str(p.relative_to(folder)):sha256(p) for p in sorted(files)}}
+    write_json(path,frozen);return frozen
+
+
+def run_outer(data,dev,test,fold,cfg,folder,factory=make_model):
+    if check_complete(folder):
+        print(f'Outer {fold}: verified completed artifacts; skip.',flush=True);return
+    folder.mkdir(parents=True,exist_ok=True)
+    write_json(folder/'status.json',{'status':'running','outer_fold':fold})
+    try:
+        inner=read_split(folder/'inner_splits.csv',data.ids[dev],data.y[dev],cfg['experiment']['inner_folds'],'inner_fold')
+        names=cfg['experiment']['models'];threshold=cfg['experiment']['threshold']
+        p=build_inner_oof(data,dev,inner,cfg,fold,folder,factory)
+        selection,meta=_selection_and_meta(data,dev,p,fold,cfg,folder)
+        # Fit receives raw development X/y. P is used ONLY for selection and meta LR.
+        for name in names:
+            model=fit_and_freeze(data,dev,name,cfg,fit_seed(cfg,fold),folder/'refit'/name,factory)
+            del model
+        frozen=_freeze(folder,names,selection);freeze_hash=sha256(folder/'outer_freeze.json')
+        verify_artifacts(folder,frozen['artifacts'])
+        # All nine model checkpoints now exist. Outer labels are not passed below.
+        q=np.empty((len(test),len(names),3))
+        invariance=[]
+        for j,name in enumerate(names):
+            model=load_model(folder/'refit'/name);before=state_fingerprint(model)
+            if before!=frozen['learned_states'][name]: raise ValueError('Model differs from frozen learned state.')
+            q[:,j]=validate_probabilities(model.predict_proba(data.X[test]),len(test))
+            after=state_fingerprint(model)
+            if before!=after: raise ValueError('Outer prediction changed learned model parameters: '+name)
+            invariance.append({'model':name,'before':before,'after':after,'unchanged':True});del model
+        subset=selection['S'];single=selection['A'];columns=[names.index(n) for n in subset]
+        before=meta.fingerprint()
+        abc={'A_single':q[:,names.index(single[0])],'B_voting':average(q,names,subset),
+             'C_stacking':meta.predict_proba(q[:,columns],subset)}
+        if meta.fingerprint()!=before or before!=frozen['meta_fingerprint']:
+            raise ValueError('Meta LR changed during outer prediction.')
+        verify_artifacts(folder,frozen['artifacts'])
+        if sha256(folder/'outer_freeze.json')!=freeze_hash: raise ValueError('Outer freeze record changed.')
+        # First use of outer y after the selection/refit/freeze/predict sequence: evaluation.
+        outer_y=data.y[test]
+        save_npz(folder/'outer_predictions.npz',sample_ids=data.ids[test],sequences=data.sequences[test],y=outer_y,
+            model_names=np.asarray(names),label_names=np.asarray(LABELS),base_probabilities=q,
+            method_names=np.asarray(METHODS),probabilities=np.stack([abc[m] for m in METHODS],axis=1),
+            predictions=np.stack([(abc[m]>=threshold).astype(int) for m in METHODS],axis=1))
+        metrics=[]
+        for method,prob in [*abc.items(),*[(f'base_{name}',q[:,j]) for j,name in enumerate(names)]]:
+            metrics.extend(metric_rows(evaluate(outer_y,prob,threshold),method,fold))
+        write_csv(folder/'metrics.csv',metrics)
+        write_json(folder/'base_invariance.json',invariance)
+        write_json(folder/'meta_invariance.json',{'before':before,'after':meta.fingerprint(),'unchanged':True})
+        write_json(folder/'status.json',{'status':'complete','outer_fold':fold,'development_rows':len(dev),
+            'outer_validation_rows':len(test),'artifacts':artifact_hashes(folder,exclude=('status.json',))})
+    except Exception as e:
+        write_json(folder/'status.json',{'status':'failed','outer_fold':fold,'error':str(e)});raise
+
+
+def run(cfg,root,config_path,run_id,stage='run',selected_folds=None,factory=make_model):
+    validate_config(cfg)
+    if not run_id or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-' for c in run_id):
+        raise ValueError('run_id may contain only letters, digits, underscore and hyphen.')
+    folder=Path(cfg['output_dir'])/run_id
+    with RunLock(folder):
+        data=load_dataset(cfg);outer=prepare(folder,data,cfg,root,config_path)
+        if stage=='prepare':
+            done=[k for k in range(1,len(outer)+1) if check_complete(folder/f'outer_{k:02}')]
+            write_json(folder/'progress.json',{'completed_folds':done,'total_folds':len(outer),
+                'complete':len(done)==len(outer),'stage':'prepared' if not done else 'verified'})
+            print('Prepared and validated data/splits. No model was trained.',flush=True);return folder
+        if stage=='run' and factory is make_model:
+            from .models import check_dependencies,check_model_parameters
+            check_dependencies(cfg['experiment']['models'])
+            check_model_parameters(cfg)
+        environment=folder/'training_environment.json';current=library_versions()
+        if environment.exists() and read_json(environment)!=current: raise ValueError('Training library versions changed. Use a new run_id.')
+        if stage=='run' and not environment.exists():
+            write_json(environment,current)
+            write_json(folder/'runtime.json',{'python':sys.version,'platform':platform.platform(),
+                'deterministic':cfg['training']['deterministic'],'deterministic_warn_only':cfg['training']['deterministic_warn_only'],
+                'requested_device':cfg['training']['device'],'outer_seed':cfg['experiment']['seed'],
+                'inner_split_seed':'seed + inner_seed_stride * outer_fold',
+                'base_fit_seed':'seed + 1000 * outer_fold + inner_fold (refit: inner_fold=0)'})
+        folds=list(range(1,len(outer)+1)) if selected_folds is None else selected_folds
+        if len(set(folds))!=len(folds) or any(f<1 or f>len(outer) for f in folds): raise ValueError('Invalid requested outer folds.')
+        if stage=='run':
+            for fold in folds:
+                dev,test=outer[fold-1]
+                print(f'Outer {fold}/{len(outer)}: development={len(dev)}, validation={len(test)}',flush=True)
+                run_outer(data,dev,test,fold,cfg,folder/f'outer_{fold:02}',factory)
+                done=[k for k in range(1,len(outer)+1) if check_complete(folder/f'outer_{k:02}')]
+                write_json(folder/'progress.json',{'completed_folds':done,'total_folds':len(outer),'complete':len(done)==len(outer)})
+        complete=[k for k in range(1,len(outer)+1) if check_complete(folder/f'outer_{k:02}')]
+        if len(complete)==len(outer):
+            from .report import aggregate_all_folds
+            aggregate_all_folds(folder,data,cfg)
+        elif stage=='report': raise ValueError('Final aggregation requires every outer fold to be complete.')
+        else: print('Partial run saved. Final summary is created only after all outer folds complete.',flush=True)
+    return folder
