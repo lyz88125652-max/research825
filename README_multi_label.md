@@ -1,6 +1,6 @@
 # マルチラベル実験：2026年11月30日版
 
-**操作を順に確認するマニュアル：** [Word版](manuals_multi_label/multi_label_manual_flow.docx) ／ [テキスト版](manuals_multi_label/multi_label_manual_flow.md)。実行手順、コードの役割、出力ファイルの読み方を章別に説明しています。
+**操作を順に確認するマニュアル：** [Word版](manuals_multi_label/2026-12-07_execution_manual.docx) ／ [テキスト版](manuals_multi_label/2026-12-07_execution_manual.md)。実行順に入力・処理・出力を説明し、最後に役割を表でまとめています。
 
 抗酸化・抗菌・毒性を別々の0/1として予測します。ESM-2 650Mの保存済み特徴量を利用し、Outer 10-fold × Inner 5-foldで、A＝最良単独、B＝最良複数モデルの確率平均、C＝Bと同じ構成のStacking + LRを比較します。
 

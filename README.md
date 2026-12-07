@@ -4,7 +4,7 @@
 
 ## 新しい実験
 
-操作を最初から確認する場合は、[日本語マニュアル Word版](manuals_multi_label/multi_label_manual_flow.docx) または [テキスト版](manuals_multi_label/multi_label_manual_flow.md) を参照してください。
+操作を最初から確認する場合は、[日本語マニュアル Word版](manuals_multi_label/2026-12-07_execution_manual.docx) または [テキスト版](manuals_multi_label/2026-12-07_execution_manual.md) を参照してください。
 
 実行の入口は `run_nested.py`、設定は `config.yaml` です。手順と保存ファイルは [README_multi_label.md](README_multi_label.md) を参照してください。
 
