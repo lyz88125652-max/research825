@@ -1,0 +1,53 @@
+# 2026-11-30計画。結果を見て変更する場合は別のrun_idを使う。
+schema_version: 2
+labels: [antioxidant, antimicrobial, toxic]
+experiment:
+  outer_folds: 10
+  inner_folds: 5
+  seed: 42
+  inner_seed_stride: 1  # 内側分割seed = 42 + outer_fold（1始まり）
+  threshold: 0.5
+  models: [cnn, rf, lightgbm, lr, mlp, chain, catboost, xgboost, svm]
+selection:
+  primary: f1_macro
+  tie_break: [average_precision_macro, size, model_ids]
+  refit: all_models
+model_params: configs/model_params.yaml
+data:
+  input_csv: null
+  sources:
+    antioxidant: data/antioxidant_peptides.csv
+    antimicrobial: data/naturalAMPs_APD2024a.csv
+    toxic: data/poisonous.csv
+  features: data/multi_label/multi_label_esm2_650M.npz
+  cluster_csv: null
+  cluster_method: null
+output_dir: results_multi_label
+meta_lr:
+  C: 1.0
+  penalty: l2
+  solver: lbfgs
+  max_iter: 1000
+  class_weight: null
+  fit_intercept: true
+  tol: 0.0001
+  l1_ratio: 0.0
+  dual: false
+  intercept_scaling: 1
+  n_jobs: null
+  verbose: 0
+  warm_start: false
+training:
+  jobs: -1
+  standard_scaler: {copy: true, with_mean: true, with_std: true}
+  device: auto
+  neural_validation_fraction: 0.2
+  patience: 5
+  min_delta: 0.00001
+  deterministic: true
+  deterministic_warn_only: false
+artifacts:
+  save_inner_models: false
+  probe_size: 16
+  prediction_atol: 0.000001
+  prediction_rtol: 0.00001

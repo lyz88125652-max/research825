@@ -1,0 +1,74 @@
+{
+  "identity": {
+    "schema": 2,
+    "dataset": "b0f892d993275c038035d6fa1c2200b44400b6065f41357a5cb4ea65c9142edf",
+    "config": "098c5723a91464b3a92b50879b462b395d1c15c4413f9c7080e76582e9bb682f",
+    "code": "940151a208fefc0d054355ed4b58db8efc7f0b19553a7edee3cb9f4b28f3cc26"
+  },
+  "created_at": "2026-12-08T04:16:31.347768+00:00",
+  "source_hashes": {
+    "antioxidant": "d949f7f9ba6bd22dded9da41dcd9ae0bf0ca1acfd5485c1fd12b265cc7aa7c83",
+    "antimicrobial": "0c0e19c526e3897077817903696489dca2b849d89bf7535cfe4c9c8b58bf85b1",
+    "toxic": "979adada88faa7b87c1a10c08f9d823c7a3d0f0a4c430468b4463591293a625e",
+    "features": "bae6dc880fb6135a9aa4fa800915c87e0b432d2dfb591069354645cfcbaa0eb0",
+    "feature_metadata": "a72d43a21d16bceab4105762cabc5a68adc6078161ec9c708dc674c3571fd541"
+  },
+  "versions": {
+    "numpy": "1.24.3",
+    "scikit-learn": "1.2.2",
+    "iterative-stratification": "0.1.9",
+    "PyYAML": "5.4.1",
+    "joblib": "1.2.0",
+    "torch": "1.12.1+cu113",
+    "lightgbm": "4.6.0",
+    "catboost": "1.2.10",
+    "xgboost": "3.0.5",
+    "matplotlib": "3.5.1",
+    "openpyxl": "3.1.5"
+  },
+  "label_names": [
+    "antioxidant",
+    "antimicrobial",
+    "toxic"
+  ],
+  "model_names": [
+    "cnn",
+    "rf",
+    "lightgbm",
+    "lr",
+    "mlp",
+    "chain",
+    "catboost",
+    "xgboost",
+    "svm"
+  ],
+  "fixed_extra_holdout": false,
+  "selection_rule": "inner pooled Macro-F1 desc; Macro AP desc; fewer models; fixed model ID order; unrounded",
+  "validation": "iterative_stratified_outer10_inner5",
+  "cluster_method": null,
+  "prediction_threshold": 0.5,
+  "zero_division": 0,
+  "undefined_auc_ap": "NA if either registered class is absent; do not fill with zero",
+  "parameter_policy": "All public constructor keys are declared; null means explicit library auto. Resolved engine settings are saved in training.json before outer prediction.",
+  "frozen_artifacts": {
+    "config.json": "323d39ac658a4ad20e868d9fd06df5c851bfa022a1684cf1c7bcd1c6285b0441",
+    "config.yaml": "8f1857b1dd7e9496ad146ff357001dd53599eb10051cc58641541721e3424ee1",
+    "config_source.yaml": "2fa963940294b2408edefd5a13eefbcb828037055baa646cd95fe6fe134e0152",
+    "model_parameters.json": "065ef5787ff710e179228d703cb9aa5416a7853ded1232589a745d12c03a1731",
+    "dataset.csv": "b9dcc65240e66c66ca1df02941312adcb1b4bc384fe2c56bf1a1a07c59426fd9",
+    "excluded_sequences.csv": "4717916d80a82c364a552429b5d0b0b8a25b85c5da6b65c30845e39ca6de59c9",
+    "data_audit.json": "f95b0733c4f37af27ac6af8883dfd4ffa113d3ecaca0b82586d37256cc53586a",
+    "splits/outer.csv": "e2ef4d21ec57e2b12b9115fef195ca7b15bed30b34da845ad2220278466c9660",
+    "splits/split_counts.csv": "73a0ce47fb0cdc9ed22de7fd0c9d73a17f1323beef9114ce8d2e73f95dd5a3ae",
+    "outer_01/inner_splits.csv": "4c2501b9a5af2bafa397a793769579c28e6a23eb26460d61df362a8030615c32",
+    "outer_02/inner_splits.csv": "1575fe70d0c66ae9ee18ae5b80d9f889a0736a036a2bfb2e1b25bccfab160656",
+    "outer_03/inner_splits.csv": "ff7eb026c2c89a0931cfcee99d1ca99f32860e1c92e3c0c78483893a10ab94a1",
+    "outer_04/inner_splits.csv": "afc0c07fc4fb1f263f8b6ee1ec1e36442515264ec76c59d905e46ff1796c0fcd",
+    "outer_05/inner_splits.csv": "3b04ae53277ea7f1088d68f4fa347cf1d65ed9cc13f7e5d7e9d4e034b4c9b2c6",
+    "outer_06/inner_splits.csv": "b5c84a48d82a56cecda7740491d67c1d982bb4317e2a48569b438fcfcbf87410",
+    "outer_07/inner_splits.csv": "c680bdb260f0ee4eb078f5eb5cbc4a5bd52f2e15a3f066f52aacf745e73d9515",
+    "outer_08/inner_splits.csv": "fd9a8856378ec995912955fbe41d10f0ad5a92a853275886d65eb63d04332c9c",
+    "outer_09/inner_splits.csv": "237f09049aba8dbb9d68d3f55251a895666b586897b64ea9a0554e5fc82ffb24",
+    "outer_10/inner_splits.csv": "db3cd12c3c2fc8c2e279dab85fda0bd5a3d180d9d809cd97dee90608137d812b"
+  }
+}
