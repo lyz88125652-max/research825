@@ -31,6 +31,9 @@ def main(argv=None):
     if not message.strip():
         parser.error("Commit message must not be empty.")
     try:
+        repository = git("rev-parse", "--show-toplevel", capture=True)
+        if Path(repository.stdout.strip()).resolve() != ROOT:
+            raise RuntimeError("git.pyと同じフォルダがGitリポジトリのルートではありません。親フォルダのリポジトリは操作しません。")
         branch_result = git("symbolic-ref", "--quiet", "--short", "HEAD", capture=True, check=False)
         if branch_result.returncode:
             raise RuntimeError("ブランチが選択されていません。ブランチに切り替えてから実行してください。")

@@ -1,47 +1,95 @@
 # research825 ペプチド活性予測
 
-2026年11月30日の最新計画に基づき、Outer 10-fold × Inner 5-foldのmulti-label実験を実装しています。旧実験は別フォルダに保管しています。
+抗酸化・抗菌・毒性の3活性を予測するマルチラベル研究です。現在のコードは2026年11月30日の研究計画に対応しています。プロジェクトの案内は、このREADMEにまとめています。
 
-## 新しい実験
+## 最初に読む資料
 
-操作を最初から確認する場合は、[日本語マニュアル Word版](manuals_multi_label/2026-12-07_execution_manual.docx) または [テキスト版](manuals_multi_label/2026-12-07_execution_manual.md) を参照してください。
+| 読みたいこと | 資料 |
+|---|---|
+| 実行する順番、入力・処理・出力、結果の確認方法 | [実行マニュアル（Word）](manuals_multi_label/2026-12-07_execution_manual.docx) |
+| 同じマニュアルをテキストで読む | [実行マニュアル（テキスト）](manuals_multi_label/2026-12-07_execution_manual.md) |
+| モデル、設定、指標、保存形式、再開方法の詳細 | [技術仕様](manuals_multi_label/technical_reference.md) |
 
-実行の入口は `run_nested.py`、設定は `config.yaml` です。手順と保存ファイルは [README_multi_label.md](README_multi_label.md) を参照してください。
+## 実行する入口
+
+研究フォルダ直下で実行します。必要なライブラリは、使用するPython環境に一度インストールします。
 
 ```bash
 python -m pip install -r requirements_multi_label.txt
-python run_nested.py --config config.yaml --run-id 20261201 --stage prepare
-python run_nested.py --config config.yaml --run-id 20261201 --outer-folds 1
-python run_nested.py --config config.yaml --run-id 20261201
 ```
 
-全9モデル本体・前処理を外側予測の前に保存・凍結し、再読込後の予測一致と予測前後の不変性を確認します。モデルごとの全設定は `configs/model_params.yaml` にまとめました。
+データ整理と分割を保存してから、同じ実験名で学習・外側検証・集計を実行します。`20261207`は実験名の例です。入力・設定・学習コードなどを変える場合は、新しい実験名を使います。
 
-各外側foldで、A＝最良単独、B＝最良複数モデル平均、C＝Bと同じ構成のStackingを比較します。固定の追加ホールドアウトは置かず、全10fold完了後に平均・標本SD・対応差・Outer OOFを集計します。
+```bash
+python run_nested.py --config config.yaml --run-id 20261207 --stage prepare
+python run_nested.py --config config.yaml --run-id 20261207
+```
 
-## 変更前の実験
+結果は`results_multi_label/20261207/`に保存され、全10fold完了後に`summary/summary.xlsx`が作られます。各外側foldで約90％を開発用、約10％を検証用とし、開発用の内側5-foldで構成を選びます。A＝最良単独、B＝最良複数モデルの確率平均、C＝Bと同じ構成のStacking＋LRを比較します。固定の追加ホールドアウトは置きません。
 
-旧学習用データ、9モデルのコード、CV・Nested CV・ensemble・最終テストの結果、分析資料、Word報告書、テストは [multi-lable(before)](<../multi-lable(before)/README.md>) にあります。現在はプロジェクトの一つ上のフォルダに保管されています。
+全10fold完了後、長さと取得元の補助分析を行う場合は次を実行します。
 
-旧実験の実行方法と移動対応は保管先のREADMEを、ファイルの保存確認は `ARCHIVE_MANIFEST.json` を参照してください。
+```bash
+python run_diagnostics.py --run-dir results_multi_label/20261207
+```
 
-## 継続利用するもの
+## ファイルとフォルダの役割
 
-| 内容 | 保存先 |
+| 場所 | 内容 |
 |---|---|
-| 元の活性別データ | `data/antioxidant_peptides.csv`、`data/naturalAMPs_APD2024a.csv`、`data/poisonous.csv` |
-| 元のFASTAと毒性の元CSV | `data/naturalAMPs_APD2024a.fasta`、`data/pos_train_pos.csv`、`data/pos_train_neg.csv` |
-| 共通の特徴量抽出コード | `ESM-2.py` |
-| ESM-2 650Mのencoding済みデータ | `data/multi_label/multi_label_esm2_650M.npz` |
-| encodingの条件・除外一覧 | `data/multi_label/multi_label_esm2_650M.metadata.json`、`data/multi_label/multi_label_esm2_650M.skipped.csv` |
-| encodingのバックアップ | `data/multi_label/backups/` |
-| 以前から共有する旧特徴量 | `data/multi_class/` |
-| Git操作用コード | `git.py` |
+| `run_nested.py` | 主実験の入口。分割、学習、外側検証、集計を実行 |
+| `run_diagnostics.py` | 長さのみの分類器と取得元別の補助分析 |
+| `ESM-2.py` | 共通の特徴量抽出コード。通常は抽出済みデータを利用 |
+| `config.yaml` | 主実験の入力先、分割数、閾値、モデル順など |
+| `configs/` | 9モデルのパラメータ、補助分析設定、クラスタ分割の例 |
+| `multi_label_pipeline/` | データ処理、モデル、OOF、アンサンブル、評価の内部コード |
+| `requirements_multi_label.txt` | 必要なライブラリと版 |
+| `tests_multi_label/` | コードの動作を確認する自動テスト |
+| `data/` | 元CSV・FASTAとESM特徴量。下表参照 |
+| `results_multi_label/<run-id>/` | 実験ごとの分割、学習済みモデル、予測、評価結果 |
+| `analyses_multi_label/<run-id>/` | 補助分析を実行したときの出力先 |
+| `manuals_multi_label/` | 実行マニュアル、技術仕様、参考図 |
+| `experiment_logs_multi_label/<日付>/` | 日付ごとの実験ログ、実装対応、検証記録 |
+| `git.py` | research825を対象にGitのadd・commit・pushを行う補助ツール |
 
-旧 `data/multi-label.csv` と旧分割JSONは保管先へ移動しました。共通 `ESM-2.py` を使う場合は `--input` で入力を指定します。旧入力の場所は `../multi-lable(before)/data/multi-label.csv` です。
+`git.py`は研究処理とは別の補助ツールです。実行内容だけ確認する場合は`python git.py --dry-run`を使います。スクリプトとGitリポジトリのルートが一致しない場合は停止します。
 
-NPZのXは配列の特徴量ですが、yには旧ラベルが保存されています。新しいラベルや配列順で使用するときは、それらを照合する必要があります。
+### データの場所
 
-## コードと記録の管理
+| データ | 保存先 |
+|---|---|
+| 抗酸化・抗菌・毒性の元データ | `data/antioxidant_peptides.csv`、`data/naturalAMPs_APD2024a.csv`、`data/poisonous.csv` |
+| 元FASTAと毒性の元CSV | `data/naturalAMPs_APD2024a.fasta`、`data/pos_train_pos.csv`、`data/pos_train_neg.csv` |
+| ESM-2 650Mの抽出済み特徴量 | `data/multi_label/multi_label_esm2_650M.npz` |
+| 抽出条件と除外一覧 | 同じフォルダの`.metadata.json`、`.skipped.csv` |
+| 特徴量のバックアップ | `data/multi_label/backups/` |
 
-11月27日時点のコードは `code_history/20261127/` に保存しています。今回のコード・保存形式との違いは [実行ガイド](README_multi_label.md) に記載しています。長さ・取得元の補助分析は `run_diagnostics.py` から別フォルダへ出力します。作業記録は [実験ログ一覧](experiment_logs_multi_label/README.md) に保存します。
+現在の学習コードは、元CSVからラベルを作り直し、配列文字列でNPZの特徴量Xを対応させます。NPZの旧ラベルyをそのまま教師に使いません。共通の`ESM-2.py`で別途抽出する場合は、`--input`で入力CSVを指定します。
+
+## 実験記録
+
+| 日付 | 実験ログ | 実装・検証の記録 |
+|---|---|---|
+| 2026-12-01 | [Word](experiment_logs_multi_label/2026-12-01/2026-12-01_experiment_log.docx)、[テキスト](experiment_logs_multi_label/2026-12-01/2026-12-01_experiment_log.md) | [11月30日計画との対応](experiment_logs_multi_label/2026-12-01/2026-12-01_new_plan_implementation.md)、[数値・ハッシュ・実行状況](experiment_logs_multi_label/2026-12-01/2026-12-01_implementation_evidence.json) |
+| 2026-11-27 | [Word](experiment_logs_multi_label/2026-11-27/2026-11-27_experiment_log.docx)、[テキスト](experiment_logs_multi_label/2026-11-27/2026-11-27_experiment_log.md) | [新計画との対応](experiment_logs_multi_label/2026-11-27/2026-11-27_new_plan_implementation.md)、[数値とハッシュ](experiment_logs_multi_label/2026-11-27/2026-11-27_implementation_evidence.json) |
+
+12月1日の動作確認記録は、同日のフォルダの[自動テスト結果](experiment_logs_multi_label/2026-12-01/validation/2026-12-01_unittest.txt)と[実9モデルの保存・再開検査](experiment_logs_multi_label/2026-12-01/validation/2026-12-01_native_smoke.json)です。ログには当時のファイル名・パスも記載されています。
+
+## 過去版の保管
+
+さらに前の学習用データ、コード、モデル、結果、分析資料、報告書は、プロジェクトの一つ上の[multi-lable(before)](<../multi-lable(before)/README.md>)に保管されています。移動対応と保存確認は、そのフォルダのREADMEと`ARCHIVE_MANIFEST.json`を参照してください。旧統合入力は`../multi-lable(before)/data/multi-label.csv`です。
+
+現在の学習では使用しない旧コードの複製`code_history/`は、2026年12月8日に削除しました。過去の実験ログにある同フォルダの記載は、当時の保存状況を表しています。
+
+## 2026年12月7日の整理
+
+| 以前の場所 | 現在の場所・扱い |
+|---|---|
+| ルートの`README_multi_label.md` | `manuals_multi_label/technical_reference.md`に移動・改名 |
+| `manuals_multi_label/README.md` | このREADMEの「最初に読む資料」に統合 |
+| `experiment_logs_multi_label/README.md` | このREADMEの「実験記録」に統合 |
+| `experiment_logs_multi_label/`直下のログ・資料 | 同フォルダ内の日付別フォルダへ移動 |
+| 実験ログの`figures/`、`validation/` | `experiment_logs_multi_label/2026-12-01/`の中へ移動 |
+| ルートの`git.py` | いったん`tools/git_sync.py`へ移動。12月8日に直下の`git.py`として対象パスを修正 |
+
+現行の学習コード、設定、元データ、ESM特徴量、実験結果は、既存の参照先を維持しています。

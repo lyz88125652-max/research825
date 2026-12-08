@@ -1,12 +1,14 @@
-# マルチラベル実験：2026年11月30日版
+# マルチラベル実験の技術仕様（2026年11月30日計画）
 
-**操作を順に確認するマニュアル：** [Word版](manuals_multi_label/2026-12-07_execution_manual.docx) ／ [テキスト版](manuals_multi_label/2026-12-07_execution_manual.md)。実行順に入力・処理・出力を説明し、最後に役割を表でまとめています。
+**操作を順に確認するマニュアル：** [Word版](2026-12-07_execution_manual.docx) ／ [テキスト版](2026-12-07_execution_manual.md)。実行順に入力・処理・出力を説明し、最後に役割を表でまとめています。
 
 抗酸化・抗菌・毒性を別々の0/1として予測します。ESM-2 650Mの保存済み特徴量を利用し、Outer 10-fold × Inner 5-foldで、A＝最良単独、B＝最良複数モデルの確率平均、C＝Bと同じ構成のStacking + LRを比較します。
 
 **今回の追加点は、外側予測の前に、全9モデル本体・前処理・メタLR・構成・閾値を保存して固定することです。** 保存したモデルは開発データの一部で再読込後の予測一致を確認します。外側では学習せず、予測と評価だけを行います。
 
-## 実行手順
+## 実行環境と追加の操作
+
+コマンドは研究フォルダ直下で実行します。基本の手順は上記マニュアルを参照してください。この資料では設定・モデル・保存形式の詳細を説明します。
 
 Python 3.12で検証しています。依存版は `requirements_multi_label.txt` に固定しました。別の版を利用する場合、全モデルのパラメータAPIを確認し、新しいrun-idで始めてください。
 
@@ -112,7 +114,6 @@ CNN／MLPは、そのfit対象だけを約8:2に分けてエポック数を選�
 | `multi_label_pipeline/metrics.py` / `report.py` | 指標、10fold集計、考察用の図と表 |
 | `multi_label_pipeline/diagnostics.py` / `run_diagnostics.py` | 長さと取得元の補助分析 |
 | `tests_multi_label/` | 単体・統合・実際の9モデルのテスト |
-| `code_history/20261127/` | 変更前コードと設定のスナップショット |
 | `results_multi_label/` | 主実験の分割・学習モデル・結果 |
 | `analyses_multi_label/` | 補助分析の出力先 |
 | `experiment_logs_multi_label/` | Wordログ、テキスト、実装対応と検証記録 |
@@ -203,4 +204,4 @@ python run_nested.py --config configs/cluster_validation.example.yaml --run-id c
 
 ## 今回の検証と実験ログ
 
-コードの動作確認は合成データで行い、実データではprepareによる照合と分割の確認を行いました。新計画の実測性能は、本学習を実行した後に記録します。[実験ログ一覧](experiment_logs_multi_label/README.md) を参照してください。
+コードの動作確認は合成データで行い、実データではprepareによる照合と分割の確認を行いました。新計画の実測性能は、本学習を実行した後に記録します。[実験ログ一覧](../README.md#実験記録) を参照してください。
