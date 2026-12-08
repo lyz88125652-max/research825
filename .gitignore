@@ -5,3 +5,4 @@ __pycache__/
 .vscode/
 ~$*.xlsx
 ~$*.docx
+outputs/*_esm2_inspection/*.csv
