@@ -1,0 +1,10 @@
+{
+  "primary_result": "Outer fold means and sample SD (ddof=1). Pooled outer OOF is separate.",
+  "no_outer_reselection": true,
+  "fixed_additional_holdout": false,
+  "dependence": "Outer training sets overlap; folds are not independent experiments. No independent-fold significance test performed.",
+  "selection": "A=best inner single; B=best inner multi; C=same B subset with fixed LR.",
+  "selection_frequencies": "Model counts refer to inner selection, not outer-score winners.",
+  "registered_labels": "Zeros include unknown/unrecorded activities.",
+  "correlations": "Pearson/Spearman and error Jaccard from identical outer Q, both per fold and pooled; undefined values are NA. Correlations and meta coefficients are descriptive, not causal contributions."
+}

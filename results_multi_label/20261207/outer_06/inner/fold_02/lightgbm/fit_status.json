@@ -1,0 +1,10 @@
+{
+  "status": "complete",
+  "signature": "46958929fadf9e94f07e03eaa81d66ee63beabc76400a89ac05e1a11cb69e651",
+  "artifacts": {
+    "identity.json": "43afaf76e93d6ca5bb93f2b1cf98d02f27bbd31c14f47be49d7089354be3de25",
+    "predictions.npz": "b29e969c2725755b4226a75491d7e8e877104ae54e8266cad2973edac003f073",
+    "training.json": "c81bb0edc92e9135aa7265118ff0daf0d272b705a23b7c10964deed41b751e56",
+    "training_ids.csv": "6255cf7717b7395480c7c5b5d2d52e3f422054b395015c389fcea67ab9bb5973"
+  }
+}

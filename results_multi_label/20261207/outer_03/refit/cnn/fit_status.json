@@ -1,0 +1,16 @@
+{
+  "status": "complete",
+  "signature": "66c7670d8afd8db459c567919eae5cadd48e1b8ce279dd03de5f1db390fe80cd",
+  "artifacts": {
+    "bundle.json": "b823a8cec237b9b72d8c4abf1972a5bf348752aeaa42eba006b032c01d8eee2c",
+    "history.csv": "24971a1b48dfb55ba8852bab7fd825ffbfac3af20e1420d93e7e95c8c86d1ae6",
+    "identity.json": "e3ec779909fa3b5a815feec78e174dd2e0d8adc597f73a6df33181b04db8fb26",
+    "internal_split.csv": "523d75161c910ae1abf8765c7a91ae24a376dee81cfddb669d92163f3a1bef49",
+    "model.json": "5480352e74c9e2b2d451849baae39113822580bc1080eae9a0347558b0cf1352",
+    "preprocessor.joblib": "bd72385415c588a03faf470693fe2ec00edd0017964b6a6d80e7fed9bb14aa8b",
+    "reload_check.json": "8bae25eee5b6fdd5245c333627dcf2c0525efe500d41dc93674d0c427e976d00",
+    "training.json": "e74b90e0ec312740ef7d31304926f804d6dab663296a68d5dfacd392a487bddb",
+    "training_ids.csv": "75202b6d0ecced6896842754e35c756f1f316e7f4bd5c1d85f7e4de2207b0488",
+    "weights.pt": "a2f0c7627205432f2591fcefefccb0fd61ce63e400a1fcd9282895c108a45dc1"
+  }
+}

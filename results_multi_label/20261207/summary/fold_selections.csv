@@ -1,0 +1,11 @@
+outer_fold,A,B_and_C,global_best,global_best_is_single
+1,lightgbm,rf+lightgbm+lr+chain+xgboost+svm,rf+lightgbm+lr+chain+xgboost+svm,False
+2,lightgbm,rf+lightgbm+chain+svm,rf+lightgbm+chain+svm,False
+3,lightgbm,rf+lightgbm+lr+xgboost+svm,rf+lightgbm+lr+xgboost+svm,False
+4,lightgbm,rf+lightgbm+lr+mlp+catboost,rf+lightgbm+lr+mlp+catboost,False
+5,lightgbm,rf+lightgbm+lr+mlp+xgboost+svm,rf+lightgbm+lr+mlp+xgboost+svm,False
+6,lightgbm,rf+lightgbm+lr+mlp+svm,rf+lightgbm+lr+mlp+svm,False
+7,lightgbm,lightgbm+lr+mlp+xgboost+svm,lightgbm+lr+mlp+xgboost+svm,False
+8,lightgbm,rf+lightgbm+lr+mlp+xgboost,rf+lightgbm+lr+mlp+xgboost,False
+9,lightgbm,rf+lightgbm+mlp+chain+svm,rf+lightgbm+mlp+chain+svm,False
+10,lightgbm,rf+lightgbm+lr+mlp+xgboost,rf+lightgbm+lr+mlp+xgboost,False

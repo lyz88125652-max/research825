@@ -1,0 +1,12 @@
+{
+  "status": "complete",
+  "signature": "8ec59dda260466e72d714b3585e05dbf6cebbcec58863055a73b4212f4231be9",
+  "artifacts": {
+    "history.csv": "2fa0318e8c37d25ead7db684772c31c4e7a023db467b882f95e1de3c6fb657ee",
+    "identity.json": "241551d0075e38ffd08ce54fd70f70aedef19eaf2102e542d2d5366ca60cc3bb",
+    "internal_split.csv": "3956ed607a202fa5c815bb780b4cdd9b4688c63b8d30b07b9466a96fcadeed4d",
+    "predictions.npz": "4a888f7e67ed8a8bb45df394874f7ac1a85416ae87dfa27493e3b36750027a12",
+    "training.json": "c85d85b59589f3cbca2cdb61665d8488aeed8f67a7cd3dd9bf07e5dd47045b8c",
+    "training_ids.csv": "0206e5756c92d2004aea7c561b088d768566905002a028c5767a655d4497e03d"
+  }
+}

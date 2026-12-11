@@ -1,0 +1,82 @@
+{
+  "model": "cnn",
+  "training_rows": 5739,
+  "seed": 9046,
+  "device": "cpu",
+  "selected_epochs": 20,
+  "internal_train_rows": 4591,
+  "internal_validation_rows": 1148,
+  "configured_parameters": {
+    "epochs": 30,
+    "batch_size": 64,
+    "optimizer": {
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "amsgrad": false,
+      "maximize": false,
+      "foreach": false,
+      "capturable": false,
+      "differentiable": false,
+      "fused": false
+    },
+    "loss": {
+      "name": "BCEWithLogitsLoss",
+      "pos_weight": "fit_negative_positive_ratio",
+      "reduction": "mean"
+    },
+    "validation_log_loss": "unweighted",
+    "standard_scaler": {
+      "copy": true,
+      "with_mean": true,
+      "with_std": true
+    },
+    "architecture": {
+      "channels": [
+        1,
+        32,
+        64
+      ],
+      "kernels": [
+        7,
+        5
+      ],
+      "padding": [
+        3,
+        2
+      ],
+      "stride": 1,
+      "dilation": 1,
+      "groups": 1,
+      "bias": true,
+      "padding_mode": "zeros",
+      "max_pool_kernel": 4,
+      "max_pool_stride": 4,
+      "adaptive_pool": 16,
+      "hidden_dim": 128,
+      "outputs": 3,
+      "dropout": 0.3,
+      "gelu_approximate": "none"
+    }
+  },
+  "fit_positive_weights": [
+    7.00418410041841,
+    1.4113445378151261,
+    0.8069899244332494
+  ],
+  "deterministic_algorithms": true,
+  "deterministic_warn_only": false,
+  "cudnn_benchmark": false,
+  "architecture": "Sequential(\n  (0): Conv1d(1, 32, kernel_size=(7,), stride=(1,), padding=(3,))\n  (1): GELU(approximate='none')\n  (2): MaxPool1d(kernel_size=4, stride=4, padding=0, dilation=1, ceil_mode=False)\n  (3): Conv1d(32, 64, kernel_size=(5,), stride=(1,), padding=(2,))\n  (4): GELU(approximate='none')\n  (5): AdaptiveAvgPool1d(output_size=16)\n  (6): Flatten(start_dim=1, end_dim=-1)\n  (7): Linear(in_features=1024, out_features=128, bias=True)\n  (8): GELU(approximate='none')\n  (9): Dropout(p=0.3, inplace=False)\n  (10): Linear(in_features=128, out_features=3, bias=True)\n)",
+  "torch_version": "2.15.0+cu132",
+  "loss": "fit-only weighted BCE; epoch selection by unweighted validation log loss",
+  "loader": {
+    "num_workers": 0,
+    "shuffle": true,
+    "drop_last": false
+  }
+}

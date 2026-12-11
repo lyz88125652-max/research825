@@ -1,0 +1,9 @@
+{
+  "kind": "joblib",
+  "learned_state": "694322b00bc6b330ead60fd3176aa5990e0feea501287cce2c5faae57cd81bd8",
+  "files": {
+    "training.json": "365dfcc174156db910e4839229f0f100d8d9ba0ff4eddb188730f8d7e130f220",
+    "preprocessor.joblib": "54732e2fd0f1e4938e197bee5177693bed85c4043c08722cc7b49b0d264754c7",
+    "model.joblib": "e155a56890b27e7ce3cf4a00e567104cc97332faa378c4a3a5a1338fe894e3ff"
+  }
+}

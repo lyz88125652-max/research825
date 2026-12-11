@@ -1,0 +1,13 @@
+{
+  "status": "complete",
+  "signature": "bbc484d46b0b9d94ef8a8796fc70baf98fdff17cb4221d57886a703864874da7",
+  "artifacts": {
+    "bundle.json": "e33bd0aaf8166acb45dac97fb0d618ecce946b97dabb9552ecbafd901e52f45b",
+    "identity.json": "aa36eb1843b60f3f1cf84f0fa21d2ade532fa38a44de9ed8f66649b87a985059",
+    "model.joblib": "a759d851141494676053b347d10ca7d1d8d2f7410492728d4b4c880e23652a47",
+    "preprocessor.joblib": "9c298d589a2158eb513cb52191144518a2acab2cb0c04f1df14fca0f712fa4a1",
+    "reload_check.json": "003311fa634ab9c7843c94099e99f7c9a69594d23265a0fbe04e383c4cab483e",
+    "training.json": "de1229083ec087c73ca6388be4747067d1dd767f0adb9a738b24f76a4a1d2996",
+    "training_ids.csv": "8fae38c790d597d4d802d6817113527f3205778388aa9953c4e7ca6c9e95b6b4"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "model_names": [
+    "rf",
+    "lightgbm",
+    "chain",
+    "svm"
+  ],
+  "label_names": [
+    "antioxidant",
+    "antimicrobial",
+    "toxic"
+  ],
+  "settings": {
+    "C": 1.0,
+    "penalty": "l2",
+    "solver": "lbfgs",
+    "max_iter": 1000,
+    "class_weight": null,
+    "fit_intercept": true,
+    "tol": 0.0001,
+    "l1_ratio": 0.0,
+    "dual": false,
+    "intercept_scaling": 1,
+    "n_jobs": null,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "seed": 44,
+  "convergence": [
+    {
+      "label": "antioxidant",
+      "n_iter": [
+        15
+      ],
+      "max_iter": 1000,
+      "converged": true,
+      "warnings": [
+        "'penalty' was deprecated in version 1.8 and will be removed in 1.10. To avoid this warning, leave 'penalty' set to its default value and use 'l1_ratio' or 'C' instead. Use l1_ratio=0 instead of penalty='l2', l1_ratio=1 instead of penalty='l1', l1_ratio set to a float between 0 and 1 instead of penalty='elasticnet', and C=np.inf instead of penalty=None."
+      ]
+    },
+    {
+      "label": "antimicrobial",
+      "n_iter": [
+        13
+      ],
+      "max_iter": 1000,
+      "converged": true,
+      "warnings": [
+        "'penalty' was deprecated in version 1.8 and will be removed in 1.10. To avoid this warning, leave 'penalty' set to its default value and use 'l1_ratio' or 'C' instead. Use l1_ratio=0 instead of penalty='l2', l1_ratio=1 instead of penalty='l1', l1_ratio set to a float between 0 and 1 instead of penalty='elasticnet', and C=np.inf instead of penalty=None."
+      ]
+    },
+    {
+      "label": "toxic",
+      "n_iter": [
+        16
+      ],
+      "max_iter": 1000,
+      "converged": true,
+      "warnings": [
+        "'penalty' was deprecated in version 1.8 and will be removed in 1.10. To avoid this warning, leave 'penalty' set to its default value and use 'l1_ratio' or 'C' instead. Use l1_ratio=0 instead of penalty='l2', l1_ratio=1 instead of penalty='l1', l1_ratio set to a float between 0 and 1 instead of penalty='elasticnet', and C=np.inf instead of penalty=None."
+      ]
+    }
+  ],
+  "fingerprint": "df0c16f3644edb3acf8a4787d842bfcf755177de4b2b38fb7f50187e2b964506",
+  "input": "selected columns of inner OOF, not outer Q",
+  "training_ids_sha256": "73f482659e3e46a81d941aad0a4fe2dfc4ce0847dbc981d9b02ef6794beecae2"
+}

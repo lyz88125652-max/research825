@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "probe_rows": 16,
+  "probe_partition": "fit_only",
+  "max_absolute_difference": 0.0,
+  "atol": 1e-06,
+  "rtol": 1e-05,
+  "learned_state_before": "e2ed506b5d3a255fdfe74afb1e4eb81ff79c12716b5c16cf98fc35c9fa8da0e5",
+  "learned_state_after": "e2ed506b5d3a255fdfe74afb1e4eb81ff79c12716b5c16cf98fc35c9fa8da0e5"
+}

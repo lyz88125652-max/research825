@@ -1,0 +1,16 @@
+{
+  "status": "complete",
+  "signature": "844aa3e2b1532e5542e72e2981ef50a6dc743178767e77b55a077df7ea844d96",
+  "artifacts": {
+    "meta/meta_coeff.csv": "dfa27c379706bfb0625b106a23be3bbbb645bea4ef24a7a22bdb9ae338a8d376",
+    "meta/antimicrobial.joblib": "d4130ef7c31e3678eb231719d6bccf2245750620d15313d7a7b9fd057c3c6472",
+    "meta/meta_lr.joblib": "829574dc0d432330a9d6826d5ce78fd8ae15a60a49dcbd553865097a49041fac",
+    "meta/training_ids.csv": "75202b6d0ecced6896842754e35c756f1f316e7f4bd5c1d85f7e4de2207b0488",
+    "meta/toxic.joblib": "0efe7aa943ae0d57ce03b80dafd9922422db4343ad1a60bb3dfbc4fcb2ed237e",
+    "meta/reload_check.json": "2e777f8712c9d6da4a3a2569d830459bd427ef9b6471ed767675960a79960f26",
+    "meta/antioxidant.joblib": "b60839560fd22c33ea6d15d2699391c729b2c18aa424627dba2bc4837d63f353",
+    "meta/metadata.json": "c58390e8be858ee2b14df48a9fbd357f09535b8ff701dd78d0cc023d7582d4e7",
+    "selection.json": "0bf7c87d8b0771f21de2636042baff20d8e0914fe6919fc89669e324c715be23",
+    "ranking.csv": "838d56cc8a625819c7dbc0fa713606c07f5fda5c1fa2161e4be1e7d3ec6c98d1"
+  }
+}

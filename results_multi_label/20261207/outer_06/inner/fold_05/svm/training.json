@@ -1,0 +1,112 @@
+{
+  "model": "svm",
+  "training_rows": 5751,
+  "seed": 6047,
+  "device": "cpu",
+  "configured_parameters": {
+    "C": 1.0,
+    "break_ties": false,
+    "cache_size": 200,
+    "class_weight": "balanced",
+    "coef0": 0.0,
+    "decision_function_shape": "ovr",
+    "degree": 3,
+    "gamma": "scale",
+    "kernel": "rbf",
+    "max_iter": -1,
+    "probability": true,
+    "random_state": "fit_seed",
+    "shrinking": true,
+    "tol": 0.001,
+    "verbose": false
+  },
+  "standard_scaler": {
+    "copy": true,
+    "with_mean": true,
+    "with_std": true
+  },
+  "wrapper_n_jobs": 1,
+  "effective_estimators": [
+    {
+      "estimator": "SVC",
+      "parameters": {
+        "C": 1.0,
+        "break_ties": false,
+        "cache_size": 200,
+        "class_weight": "balanced",
+        "coef0": 0.0,
+        "decision_function_shape": "ovr",
+        "degree": 3,
+        "gamma": "scale",
+        "kernel": "rbf",
+        "max_iter": -1,
+        "probability": true,
+        "random_state": 6047,
+        "shrinking": true,
+        "tol": 0.001,
+        "verbose": false
+      },
+      "n_iter": [
+        1699
+      ],
+      "fit_status": 0,
+      "resolved_gamma": 0.0007812499987285752
+    },
+    {
+      "estimator": "SVC",
+      "parameters": {
+        "C": 1.0,
+        "break_ties": false,
+        "cache_size": 200,
+        "class_weight": "balanced",
+        "coef0": 0.0,
+        "decision_function_shape": "ovr",
+        "degree": 3,
+        "gamma": "scale",
+        "kernel": "rbf",
+        "max_iter": -1,
+        "probability": true,
+        "random_state": 6047,
+        "shrinking": true,
+        "tol": 0.001,
+        "verbose": false
+      },
+      "n_iter": [
+        4168
+      ],
+      "fit_status": 0,
+      "resolved_gamma": 0.0007812499987285752
+    },
+    {
+      "estimator": "SVC",
+      "parameters": {
+        "C": 1.0,
+        "break_ties": false,
+        "cache_size": 200,
+        "class_weight": "balanced",
+        "coef0": 0.0,
+        "decision_function_shape": "ovr",
+        "degree": 3,
+        "gamma": "scale",
+        "kernel": "rbf",
+        "max_iter": -1,
+        "probability": true,
+        "random_state": 6047,
+        "shrinking": true,
+        "tol": 0.001,
+        "verbose": false
+      },
+      "n_iter": [
+        4428
+      ],
+      "fit_status": 0,
+      "resolved_gamma": 0.0007812499987285752
+    }
+  ],
+  "warnings": [
+    "The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`",
+    "The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`",
+    "The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`"
+  ],
+  "convergence_warnings": []
+}

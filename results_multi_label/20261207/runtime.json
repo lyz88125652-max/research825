@@ -1,0 +1,10 @@
+{
+  "python": "3.12.16 (main, Dec  1 2026, 15:53:36) [Clang 23.1.3 ]",
+  "platform": "Linux-6.5.0-28-generic-x86_64-with-glibc2.35",
+  "deterministic": true,
+  "deterministic_warn_only": false,
+  "requested_device": "auto",
+  "outer_seed": 42,
+  "inner_split_seed": "seed + inner_seed_stride * outer_fold",
+  "base_fit_seed": "seed + 1000 * outer_fold + inner_fold (refit: inner_fold=0)"
+}

@@ -1,0 +1,75 @@
+{
+  "A": [
+    "lightgbm"
+  ],
+  "S": [
+    "rf",
+    "lightgbm",
+    "chain",
+    "svm"
+  ],
+  "B": [
+    "rf",
+    "lightgbm",
+    "chain",
+    "svm"
+  ],
+  "C": [
+    "rf",
+    "lightgbm",
+    "chain",
+    "svm"
+  ],
+  "global_best": [
+    "rf",
+    "lightgbm",
+    "chain",
+    "svm"
+  ],
+  "global_best_is_single": false,
+  "selection_rule": "inner pooled Macro-F1 desc; Macro AP desc; fewer models; fixed model ID order; unrounded",
+  "model_names": [
+    "cnn",
+    "rf",
+    "lightgbm",
+    "lr",
+    "mlp",
+    "chain",
+    "catboost",
+    "xgboost",
+    "svm"
+  ],
+  "label_names": [
+    "antioxidant",
+    "antimicrobial",
+    "toxic"
+  ],
+  "threshold": 0.5,
+  "meta_settings": {
+    "C": 1.0,
+    "penalty": "l2",
+    "solver": "lbfgs",
+    "max_iter": 1000,
+    "class_weight": null,
+    "fit_intercept": true,
+    "tol": 0.0001,
+    "l1_ratio": 0.0,
+    "dual": false,
+    "intercept_scaling": 1,
+    "n_jobs": null,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "meta_fingerprint": "df0c16f3644edb3acf8a4787d842bfcf755177de4b2b38fb7f50187e2b964506",
+  "meta_warnings": [
+    "'penalty' was deprecated in version 1.8 and will be removed in 1.10. To avoid this warning, leave 'penalty' set to its default value and use 'l1_ratio' or 'C' instead. Use l1_ratio=0 instead of penalty='l2', l1_ratio=1 instead of penalty='l1', l1_ratio set to a float between 0 and 1 instead of penalty='elasticnet', and C=np.inf instead of penalty=None.",
+    "'penalty' was deprecated in version 1.8 and will be removed in 1.10. To avoid this warning, leave 'penalty' set to its default value and use 'l1_ratio' or 'C' instead. Use l1_ratio=0 instead of penalty='l2', l1_ratio=1 instead of penalty='l1', l1_ratio set to a float between 0 and 1 instead of penalty='elasticnet', and C=np.inf instead of penalty=None.",
+    "'penalty' was deprecated in version 1.8 and will be removed in 1.10. To avoid this warning, leave 'penalty' set to its default value and use 'l1_ratio' or 'C' instead. Use l1_ratio=0 instead of penalty='l2', l1_ratio=1 instead of penalty='l1', l1_ratio set to a float between 0 and 1 instead of penalty='elasticnet', and C=np.inf instead of penalty=None."
+  ],
+  "outer_labels_used_for_selection": false,
+  "references": {
+    "inner_oof.npz": "572624648f4c15c34dcd6c16d2e8d763e3056511b1226edcf2b93d3966bab146",
+    "ranking.csv": "d29aeb2843314bc9384bc21a0ee23b1ab65cee883351888c64f9c8bae3076542",
+    "meta/meta_lr.joblib": "e9c032f089a2b84d78541ea5c53b03f89033d19df48c264ec6ef67a9e7912a9f"
+  }
+}

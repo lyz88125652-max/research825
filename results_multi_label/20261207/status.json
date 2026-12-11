@@ -1,0 +1,32 @@
+{
+  "status": "complete",
+  "completed_outer_folds": 10,
+  "outer_oof_rows": 7963,
+  "additional_final_test": false,
+  "summary_artifacts": {
+    "comparison_by_fold.csv": "55e14ceadb9b2f869086b5970efcc7a3e6ffb3d14f2eb69fedd1e0a0e8c25982",
+    "error_jaccard.png": "a0e716b8c209bad44c9aa51d01872bbfdc8961d135c67c4c00541b5b204e78a2",
+    "fold_metrics.csv": "4bae0b784f552e45dcf8661623046c32ffebc589ab44f3deb3e3e5d3c34183e0",
+    "fold_selections.csv": "11fa34b3da8168cab65b7c937bf2a96c821df22682c189634e20fe1a98107f60",
+    "interpretation.json": "79f41f34eeee7aeca0b5a921288ec5291159988f3b181df00d0ca650b2ac29d7",
+    "macro_f1_mean_sd.png": "330c64cdd3e1396631e62432204da6c393e2f181fd227cac424c6ac301bfbd30",
+    "mean_sd.csv": "6eedd079c6ff2d1b4e7020c6ca411c2b7c6294eaa71cc863ff9481f26f5467e4",
+    "meta_coefficients.png": "0db3644c210733c4d8d7888b04c8768150d3697c865f43d63c706ce8cf69b02f",
+    "meta_coefficients_all_folds.csv": "8c41b729e2617b89d04be62f06f0173699f88bbf86c8c1715131914154e72d90",
+    "outer_oof.npz": "ec0504f132d028200bf19f1b24277c6cb5b76bb78f020a11bbb5568bafda5371",
+    "outer_oof_metrics.csv": "e340c5d918ce3532cd6528e80404d5635f0963329d3e7e07e56ae7b042e870d6",
+    "outer_oof_pr.png": "047cc03f313c43bea999d38a2ee9f140be5b69264311bc5f9f678dc0c41f430f",
+    "outer_oof_roc.png": "a53a9421dd373efdc9187b59a77e0531dee89fd948e6c0ca3a709eb216c0beda",
+    "paired_deltas.csv": "da62d7b503ca416ce85ee4885bc7b603c28e09186319f42131d536c79700c381",
+    "paired_macro_f1.png": "6648c0629e7b09bc4836e7dce1e444f6d0633885407dafbe57724c191802365f",
+    "paired_summary.csv": "31faee9a689240e0ea723cb9290ac1c0fac82ce41a50c1625ddf526a3e416b56",
+    "prediction_and_error_correlations.csv": "7d40db23fbfff53d668ea8e76bbd7aeed667d72599a46769ddff229df9cbfa2d",
+    "prediction_and_error_correlations_by_fold.csv": "edf2dc5122b7649cfe5064cd6574630009176f53f0fd60e42cccdbb30326e8ab",
+    "probability_pearson.png": "a0485bf312ebbb432fbcf8cc8b5d50886f93b9d7bff5950a22d48304b27d403a",
+    "probability_spearman.png": "6bc1258f1df0b2b2bb07f11112978e054f8a3fad91a321788d883ba1b13b39cf",
+    "selection_frequency.csv": "eca7321bff54f3be338e9b76acc8ea64b83743550c5a85fc76b88a4b3b115f2b",
+    "selection_frequency.png": "bb1f8c674c37e47a874d549542e8ebc6423ea77953bfead44a8e858d883b8b99",
+    "single_models_outer_f1.png": "aa3c369cc8a013a68748c26c5ae84a53f8261eb4bf3fca38d1f405c56c5ee943",
+    "summary.xlsx": "9271ba095395501a24e278ca72ee9b99d4962a1bb8b080280787cad7e8d84561"
+  }
+}

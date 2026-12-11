@@ -1,0 +1,10 @@
+{
+  "kind": "torch_state_dict",
+  "learned_state": "6944a2890f3dc63d17fb8a71e298a603d45ec1af4c0890de7918f12afc79f3fe",
+  "files": {
+    "training.json": "50fa3b0872f72611265621bfddbcd9aa7a05e8a722f59bbb1f899ce2187788d4",
+    "weights.pt": "bb0b2cd3f23fff4ff4083c063fbd49ea4e75bbd16adbc4948a2640839945e210",
+    "preprocessor.joblib": "e0b2ae71e9d11a21b2c1963f184acdeedffa59e33a04a6a0c354edaccee49cd0",
+    "model.json": "bf0c67804b78853042e6fe505ed9537ddadf556cd9407e7689c0fd5585af8d46"
+  }
+}
