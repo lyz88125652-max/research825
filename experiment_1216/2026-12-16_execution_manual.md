@@ -2,7 +2,7 @@
 
 2026年12月16日版　／　PPCTを除く6視点　／　実験ID 20261216_6views
 
-このマニュアルは Ubuntu の `/home/user/kurata2026/research825ryu/experiment_1216` 用です。Macの `/Users/liuyizhen/...` は使いません。実験専用の Python 3.10 環境をこのフォルダの `.venv/` に置きます。親フォルダの `.venv/` は旧実験用で、ライブラリのバージョンが異なります。
+実行環境は Ubuntu です。作業フォルダは `/home/user/kurata2026/research825ryu/experiment_1216` です。このフォルダ内の実験専用の Python 3.10 環境 `.venv/` を使います。
 
 新しいターミナルを開いたら、次を実行します。
 
@@ -18,7 +18,7 @@ python -c "import sys; print(sys.executable); print(sys.version)"
 
 結果はすべて `results/20261216_6views/`（絶対パスは `/home/user/kurata2026/research825ryu/experiment_1216/results/20261216_6views/`）に入ります。以下の保存先はこのフォルダを起点に示します。
 
-## 初回のみ：環境と参照データを用意する
+## 初回設定
 
 このUbuntuに作成済みの `.venv/` はそのまま使います。別のUbuntuで作り直す場合は、Python 3.10とvenv機能を用意してから次を実行します。
 
@@ -49,107 +49,88 @@ python test_pipeline.py
 
 `test_pipeline.py` は一時フォルダの小規模な合成データで学習・予測・集計を確認します。本実験の学習や結果の更新は行いません。
 
-**このUbuntuでの確認結果（2026年12月16日）**　Python 3.10.12、NumPy 1.26.4、scikit-learn 1.7.2、iterative-stratification 0.1.9、LightGBM 4.6.0、XGBoost 3.2.0、CatBoost 1.2.10、pandas 2.3.3 を導入済みです。依存関係の検査と合成データテストに成功し、`prepare` は4,386配列・10シード・6特徴量の照合を通過しました。既存の準備済み結果を再利用し、`pilot` と `run` はまだ実行していません。
+**このUbuntuでの確認結果（2026年12月16日）**　Python 3.10.12、NumPy 1.26.4、scikit-learn 1.7.2、iterative-stratification 0.1.9、LightGBM 4.6.0、XGBoost 3.2.0、CatBoost 1.2.10、pandas 2.3.3 を導入済みです。依存関係の検査と合成データテストに成功し、`prepare` は4,386配列・10シード・6特徴量の照合を通過しました。既存の準備済み結果を再利用し、この時点の記録では `pilot` と `run` は未実行でした。
 
-次は仮想環境を有効化して手順2の `python main.py pilot` を実行します。有効化せずに実行する場合は、次を使ってください。
-
-```bash
-cd /home/user/kurata2026/research825ryu/experiment_1216 &&
-.venv/bin/python main.py pilot
-```
-
-## 1　配列とラベルを照合し、分割を保存する
+## 1. データを整理し、分割を保存する
 
 ```bash
 python main.py prepare
 ```
 
-**入力**　先行研究の RawData/PPTPP/ にある sequence.fasta と labels.csv を読み、dataset/PPTPP/labels.txt とラベルを照合します。
+**読み込み**　先行研究の `RawData/PPTPP/sequence.fasta` と `labels.csv` を読み、`dataset/PPTPP/labels.txt` とラベルを照合します。
 
-**処理**　4,386配列に8活性のラベルを対応させ、AAC、DP、DR、KSCTriad、Onehot、PAAC の6種類の特徴量を作ります。先頭10件を公開見本と照合します。
+**データの整理**　4,386配列に8活性のラベルを対応させ、AAC、DP、DR、KSCTriad、Onehot、PAAC の6視点の特徴量を用意します。先頭10件は先行研究の公開見本と照合します。
 
-**分割**　10種類の乱数シードごとに外側を5分割します。約80%を開発用、約20%を評価用にし、開発用だけをさらに5分割します。各配列が外側評価に回るのは各シードで1回、合計10回です。
+**分割**　10種類の乱数シードで、それぞれ外側を5分割します。各回で約80%を開発用、約20%を外側評価用とし、開発用だけをさらに5分割します。各配列はシードごとに1回、合計10回、外側評価に入ります。
 
-**完了の目印**　画面に Verified 6 feature matrices と表示されます。再実行時は保存済みの分割と特徴量を照合して再利用します。
+**出力と確認**　`prepared/` に配列・ラベル・分割、`encoded/` に特徴量が保存されます。画面に `Verified 6 feature matrices` と表示されれば準備完了です。再実行時は保存済みのデータを照合して再利用します。
 
-| 開くファイル | 確認する箇所 |
-|---|---|
-| prepared/dataset.csv | ID、配列、8活性の登録状況。0には未知の活性も含みます。 |
-| prepared/splits.csv | outer_test は外側評価の番号。inner_for_outer_1 の0は外側1の評価対象、1〜5は内側の検証番号です。 |
-| prepared/label_counts.csv | role で train、valid、test を選び、各活性の陽性件数を確認します。 |
-| encoded/verification.json | 公開見本との最大絶対差。特徴量本体は同じ場所の six_views.npz にあります。 |
+## 2. パイロットを実行し、外側評価まで進める
 
-# パイロットから本実験まで
-
-## 2　最初の1回で所要時間を測る
+まずシード42の外側fold 1だけで処理が完了することと、所要時間を確認します。
 
 ```bash
 python main.py pilot
 ```
 
-**入力**　手順1で作った分割と特徴量から、シード42の外側fold 1を使います。開発用は3,508件、外側評価用は878件です。
+**読み込み**　手順1の分割と特徴量を使います。最初のfoldでは開発用が3,508件、外側評価用が878件です。
 
-**処理**　内側5分割で、各配列を学習に使わなかったモデルの予測確率（OOF）を集めます。各モデルで6視点の確率を平均し、単独5通りと複数26通りをMacro-F1で比較します。選んだ構成を開発用全件で再学習し、外側評価用の配列を予測します。
+**① 内側CV**　開発用データの内側5分割で5モデルを学習し、その配列を学習に使わなかったモデルの予測確率（OOF）を集めます。モデルごとに6視点の確率を平均します。
 
-**確認**　seed_42_fold_1/runtime.json を開きます。seconds が実測秒数、estimated_49_folds_seconds を3,600で割った値が残り49回の概算時間です。peak_rss_bytes はプロセスの最大メモリ使用量です。
+**② 構成選択**　内側OOFで単独5通りと複数26通りを比較します。Macro-F1を主指標にA（最良単独）とB（最良の複数モデル平均）を選び、CではBと同じモデルのOOF確率を使って活性別のロジスティック回帰を学習します。
 
-| 同じフォルダの出力 | 何が分かるか |
-|---|---|
-| ranking.csv | 31候補の内側順位。selected が A または B の行を確認します。 |
-| selection.json | AとBの構成、Cが使うモデルの順序、活性別の係数と切片。 |
-| metrics.csv | 最初の外側評価の成績。最終的な比較には手順4の集計表を使います。 |
+**③ 外側評価**　開発用全件でベースモデルを再学習し、確定したA・B・Cで外側評価用の配列を予測します。同じ分割で6視点の比較用ロジスティック回帰Rも評価します。
 
-## 3　残りの49回を実行する
+**出力と確認**　`seed_42_fold_1/runtime.json` を開きます。`seconds` が実測秒数です。`estimated_49_folds_seconds` を3,600で割ると、残り49回の概算時間が分かります。`peak_rss_bytes` はプロセスの最大メモリ使用量です。
+
+パイロットが完了したら、残りを実行します。
 
 ```bash
 python main.py run
 ```
 
-**処理**　パイロットの結果を1回分として再利用します。外側foldごとに内側の選択からやり直し、全50回が終わると summary/ に集計表を作ります。
+**④ 全体を集計**　パイロットを1回分として再利用し、残り49回で内側CVから外側評価までを繰り返します。全50回が終わると `summary/` にCSVを作ります。中断時は同じコマンドで再開できます。設定・入力・コードを変える場合は、全コマンドに同じ新しい `--run-id` を指定します。
 
-**中断したら**　同じコマンドを再実行します。完了したfoldは照合してスキップし、中断したfoldは最初から計算します。設定・入力・コードを変える場合は、手順1から全コマンドに同じ新しい --run-id を付けます。
+## 3. 集計結果を開いて比較する
 
-## 4　集計表だけを作り直すとき
+1. `summary/3_primary_fold_summary.csv` を開きます。`metric` が `F1` の行で、A・B・C・Rの `mean` を比較します。F1は8活性のF1の平均です。`std` は標本標準偏差、`count` は集計数です。
+2. Cの追加効果は `summary/5_differences_fold_summary.csv` の `pair=C-B`、`metric=F1` で確認します。`mean` が正ならC、負ならBの平均F1が高いことを示します。改善回数は `summary/5_counts.csv` の `improved` で確認します。
+3. `*_fold_summary.csv` は50foldを集計します。`*_seed_summary.csv` はシードごとの5fold平均を10個集計します。学習データが重なるため、50foldの結果には互いに依存があります。
+4. `summary/4_common_fold_summary.csv` でAUCなどの共通指標を見ます。OneErrorとRankingLossは低いほど良い指標です。APSは定義の違いを考慮し、MacroAPとLRAPを併記します。原著表4のBest-7掲載値は参考値とし、同じ6視点・同じ分割での比較にはRを使います。
+
+## 4. 必要なら、保存済みの結果を再集計する
 
 ```bash
 python main.py report
 ```
 
-全50回の保存結果を読み、summary/ のCSVを再作成します。通常は run の完了時に集計まで済みます。CSVはコピーを編集すると、再集計後もメモが残ります。
+**読み込み・出力**　完了済みの全50foldの保存結果を読み、`summary/` のCSVを再作成します。通常は `run` の完了時に集計まで済みます。結果表にメモを残す場合はコピーを使います。
 
-# 結果の読み方とファイル早見表
+## コマンドとプログラムの役割
 
-最初に summary/3_primary_fold_summary.csv を開き、metric が F1 の行で method ごとの mean を比較します。F1 は8活性のF1を等しく平均した値です。std は標本標準偏差、count は集計した数です。
+| コマンド・プログラム | 役割 |
+| --- | --- |
+| `python main.py prepare` | 手順1。配列・ラベルを照合し、分割と特徴量を保存します。 |
+| `python main.py pilot` | 手順2。最初の外側foldを実行し、所要時間と成績を保存します。 |
+| `python main.py run` | 手順2。完了済みのfoldを再利用し、残りの学習・評価と集計を行います。 |
+| `python main.py report` | 手順4。保存した結果から集計表を作り直します。 |
+| `protocol.py` / `encode.py` | 配列・ラベルの照合、分割、6視点の特徴量の準備を行います。 |
+| `learning.py` / `report.py` | 学習・モデル選択・評価を行い、結果をCSVに集計します。 |
 
-| 方式 | 予測方法 |
-|---|---|
-| A　Single | 内側で選んだ単独モデルの6視点平均。 |
-| B　Soft Voting | 内側で選んだ複数モデルの確率を均等平均。 |
-| C　Stacking + LR | Bと同じモデルのOOF確率で、活性ごとにロジスティック回帰を学習して統合。 |
-| R　比較用LR | 6視点ごとにロジスティック回帰を学習し、確率を均等平均。 |
+## 入力・出力ファイルの役割
 
-**Cの効果を見る**　5_differences_fold_summary.csv で pair が C-B、metric が F1 の行を選びます。mean が正ならCの平均F1が高く、負ならBが高いことを示します。5_counts.csv の improved で改善した回数を確認します。
+出力のパスは `results/20261216_6views/` を起点に示します。
 
-**比較条件**　原著表4のBest-7にはPPCTが含まれます。掲載値は参考値とし、同じ6視点・同じ分割で比較する場合はRを使います。OneError と RankingLoss は低いほど良い指標です。APSは定義に違いがあるため、MacroAP と LRAP を併記します。
-
-## コマンド・プログラム・出力の対応
-
-| main.py の引数 | 主なプログラム | 主な出力と役割 |
-|---|---|---|
-| prepare | protocol.py、encode.py | prepared/ に配列・分割、encoded/ に特徴量を保存。 |
-| pilot | learning.py | inner_oof.npz は選択用、outer.npz は外側評価用の予測確率。 |
-| run | learning.py、report.py | 各foldの予測と成績を保存し、全50回を集計。 |
-| report | report.py | 保存済みの結果から下表のCSVを再作成。 |
-
-## summary フォルダで探すファイル
-
-| ファイル名 | 確認できること |
-|---|---|
-| 1_models_fold_summary.csv | 固定した5モデルの単独性能。 |
-| 2_ranking.csv、2_selection.csv | 内側の全順位と、A・Bで選ばれた構成の頻度。 |
-| 3_primary_fold_summary.csv | F1、適合率、感度、8ラベル完全一致率。 |
-| 4_common_fold_summary.csv | AUC、MacroAP、LRAP、最上位の誤り、順位の誤り。 |
-| 5_differences_fold_summary.csv | B−A、C−B、B−R、C−Rの平均差。 |
-| 6_labels_fold_summary.csv | 活性別の成績。6_pairs_fold_summary.csv で予測の相関と誤りの重複も確認できます。 |
-
-末尾が fold_summary は50回分、seed_summary は各シードの5回平均を10個集計します。学習データが重なるため、50回の結果には互いに依存があります。
+| ファイル・フォルダ | 中身と確認すること |
+| --- | --- |
+| 先行研究の `RawData/PPTPP/` と `dataset/` | 元配列、ラベル、特徴量の公開見本。 |
+| `prepared/dataset.csv` | ID、配列、8活性の登録状況。0には未知の活性も含まれます。 |
+| `prepared/splits.csv` / `label_counts.csv` | 分割の割り当てと活性別の件数。`outer_test` は外側評価の番号です。`inner_for_outer_1` の0は外側fold 1の評価対象、1〜5は内側の検証番号です。 |
+| `encoded/six_views.npz` / `verification.json` | 6視点の特徴量と公開見本との照合結果。 |
+| `seed_42_fold_1/inner_oof.npz` / `outer.npz` | 構成選択に使う内側予測確率と、性能評価に使う外側予測確率。後続のfoldにも同じファイルが出ます。 |
+| `seed_42_fold_1/ranking.csv` / `selection.json` | 内側の31候補の順位、A・Bの構成、Cの係数と切片。 |
+| `seed_42_fold_1/metrics.csv` / `runtime.json` | 最初の外側評価の成績と所要時間。 |
+| `summary/1_models_fold_summary.csv` / `2_selection.csv` | 固定5モデルの単独性能と、A・Bの各構成が選ばれた頻度。 |
+| `summary/3_primary_fold_summary.csv` / `4_common_fold_summary.csv` | F1・適合率・感度・8ラベル完全一致率と、AUCなどの共通指標。 |
+| `summary/5_differences_fold_summary.csv` / `5_counts.csv` | B−A、C−B、B−R、C−Rの差と改善・悪化・同点の回数。 |
+| `summary/6_labels_fold_summary.csv` / `6_pairs_fold_summary.csv` | 活性別の成績と、予測の相関・誤りの重複。 |
