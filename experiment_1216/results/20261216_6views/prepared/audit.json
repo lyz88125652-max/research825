@@ -1,0 +1,90 @@
+{
+  "n": 4386,
+  "labels": [
+    "AAP",
+    "ABP",
+    "ACP",
+    "AIP",
+    "AVP",
+    "CPP",
+    "PBP",
+    "QSP"
+  ],
+  "counts": [
+    135,
+    981,
+    367,
+    1678,
+    604,
+    462,
+    104,
+    179
+  ],
+  "cardinality": [
+    0,
+    4279,
+    90,
+    17
+  ],
+  "seed": [
+    42,
+    12,
+    1,
+    2,
+    3,
+    231,
+    34,
+    412,
+    521,
+    2026
+  ],
+  "views": {
+    "AAC": 20,
+    "DP": 602,
+    "DR": 1220,
+    "KSCTriad": 343,
+    "Onehot": 4200,
+    "PAAC": 25
+  },
+  "example_shapes": {
+    "AAC": [
+      10,
+      20
+    ],
+    "CTD": [
+      10,
+      273
+    ],
+    "DP": [
+      10,
+      602
+    ],
+    "DPC": [
+      10,
+      400
+    ],
+    "DR": [
+      10,
+      1220
+    ],
+    "KSCTriad": [
+      10,
+      343
+    ],
+    "Onehot": [
+      10,
+      4200
+    ],
+    "PAAC": [
+      10,
+      25
+    ],
+    "PPCT": [
+      10,
+      2000
+    ]
+  },
+  "mapping": "FASTA number = CSV index + 1; order inferred; both label matrices identical",
+  "splits": "a6e372f17afc1267463c776f551d9509c55e464f5fce55fc21814d441bcf7de4",
+  "data": "72091881667e803784e8bbbbb56ac28578d6cfe0f55afaf2c5de1aaee8004e01"
+}
