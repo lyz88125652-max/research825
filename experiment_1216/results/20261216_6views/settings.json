@@ -1,0 +1,89 @@
+{
+  "seeds": [
+    42,
+    12,
+    1,
+    2,
+    3,
+    231,
+    34,
+    412,
+    521,
+    2026
+  ],
+  "models": [
+    "lightgbm",
+    "xgboost",
+    "svm",
+    "catboost",
+    "rf"
+  ],
+  "views": {
+    "AAC": 20,
+    "DP": 602,
+    "DR": 1220,
+    "KSCTriad": 343,
+    "Onehot": 4200,
+    "PAAC": 25
+  },
+  "labels": [
+    "AAP",
+    "ABP",
+    "ACP",
+    "AIP",
+    "AVP",
+    "CPP",
+    "PBP",
+    "QSP"
+  ],
+  "threshold": 0.5,
+  "folds": [
+    5,
+    5
+  ],
+  "trees": 300,
+  "threads": 1,
+  "selection": [
+    "-MacroF1",
+    "-MacroAUC",
+    "size",
+    "model_order"
+  ],
+  "meta": {
+    "C": 1,
+    "solver": "lbfgs",
+    "max_iter": 1000,
+    "penalty": "l2",
+    "fit_intercept": true
+  },
+  "inputs": {
+    "splits.npz": "a6e372f17afc1267463c776f551d9509c55e464f5fce55fc21814d441bcf7de4",
+    "dataset.csv": "72091881667e803784e8bbbbb56ac28578d6cfe0f55afaf2c5de1aaee8004e01",
+    "splits.csv": "88fd5534293bc363cb32b5717248713cf153ce732f03ac9460e04f6b5067b7cd",
+    "audit.json": "73e5cbfa5bf66abe3b95528377a12a456a062064c8c6f7f78db808b05a099311",
+    "label_counts.csv": "6fc32b76ed38aa5120818d78b1194c3c28afd51c2faa9153b67f00f288ee48de"
+  },
+  "sources": {},
+  "encoded": {
+    "verification.json": "997c3a8e3c4dce43e9e2e33ec4b67ea6d7d11384c134f4ffe59f890536441120",
+    "six_views.npz": "9425409a16f86e45af97075b8bc30d1068cb7943a68d8d685484ea3fc92e11bb"
+  },
+  "files": {},
+  "versions": {
+    "numpy": "1.26.4",
+    "scikit-learn": "1.7.2",
+    "iterative-stratification": "0.1.9",
+    "lightgbm": "4.6.0",
+    "catboost": "1.2.10",
+    "xgboost": "3.2.0",
+    "pandas": "2.3.3"
+  },
+  "code": {
+    "report.py": "7c9804c69a4eb58ccb6bf829a64d309e7a05d500cb9fc3e15ac271b7fb723977",
+    "learning.py": "0de2b70ba85d9ecdeeb41cd008557fd1b4124befc1c1883f45f1b53ce6dd55b0",
+    "main.py": "9f2951f7dfd06d1da70cacd9b66a86045a384123ad0b65fddd8ee83686c045bd",
+    "protocol.py": "3f6e5164dd68f6b3c221e62a07fd5e514f6630a858afd258dca3ceb22f7e7551",
+    "encode.py": "c7d7d75e5e541ceaa054342ef53cf905bfb5e00c308ad651553f8d60ad84706b"
+  },
+  "row_hashes": {}
+}

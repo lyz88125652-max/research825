@@ -2,14 +2,14 @@
 
 2026年12月16日版　／　PPCTを除く6視点　／　実験ID 20261216_6views
 
-このMacでは手順1の準備が完了しています。次はターミナルで下の2行を実行し、手順2の pilot に進みます。新しいターミナルを開くたびに、まずこの2行を実行します。
+Ubuntuでの環境設定と検証済みの手順は [2026-12-16_execution_manual.md](2026-12-16_execution_manual.md) を参照してください。新しいターミナルでは、実験専用の仮想環境を有効化します。
 
 ```bash
-cd /Users/liuyizhen/myproject/research825/experiment_1216
+cd /home/user/kurata2026/research825ryu/experiment_1216 &&
 source .venv/bin/activate
 ```
 
-結果はすべて results/20261216_6views/ に入ります。以下の保存先はこのフォルダを起点に示します。別の環境では Python 3.10 で仮想環境を作り、手順1の前に python -m pip install -r requirements.txt を実行します。
+結果はすべて results/20261216_6views/ に入ります。以下の保存先はこのフォルダを起点に示します。Python 3.10の専用環境 `.venv/` と参照元データの準備は、上記マニュアルの初回設定に従います。
 
 ## 1　配列とラベルを照合し、分割を保存する
 

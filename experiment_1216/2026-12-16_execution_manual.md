@@ -2,14 +2,61 @@
 
 2026年12月16日版　／　PPCTを除く6視点　／　実験ID 20261216_6views
 
-このMacでは手順1の準備が完了しています。次はターミナルで下の2行を実行し、手順2の pilot に進みます。新しいターミナルを開くたびに、まずこの2行を実行します。
+このマニュアルは Ubuntu の `/home/user/kurata2026/research825ryu/experiment_1216` 用です。Macの `/Users/liuyizhen/...` は使いません。実験専用の Python 3.10 環境をこのフォルダの `.venv/` に置きます。親フォルダの `.venv/` は旧実験用で、ライブラリのバージョンが異なります。
+
+新しいターミナルを開いたら、次を実行します。
 
 ```bash
-cd /Users/liuyizhen/myproject/research825/experiment_1216
-source .venv/bin/activate
+cd /home/user/kurata2026/research825ryu/experiment_1216 &&
+source .venv/bin/activate &&
+python -c "import sys; print(sys.executable); print(sys.version)"
 ```
 
-結果はすべて results/20261216_6views/ に入ります。以下の保存先はこのフォルダを起点に示します。別の環境では Python 3.10 で仮想環境を作り、手順1の前に python -m pip install -r requirements.txt を実行します。
+表示される実行ファイルが `experiment_1216/.venv/bin/python`、バージョンが `3.10.x` であることを確認します。以下のコマンドは、この実験フォルダ内で実行してください。`&&` でつないだ手順は、途中で失敗すると次へ進みません。
+
+仮想環境の有効化を省く場合は、`python main.py prepare` の代わりに `.venv/bin/python main.py prepare` のように指定できます。
+
+結果はすべて `results/20261216_6views/`（絶対パスは `/home/user/kurata2026/research825ryu/experiment_1216/results/20261216_6views/`）に入ります。以下の保存先はこのフォルダを起点に示します。
+
+## 初回のみ：環境と参照データを用意する
+
+このUbuntuに作成済みの `.venv/` はそのまま使います。別のUbuntuで作り直す場合は、Python 3.10とvenv機能を用意してから次を実行します。
+
+```bash
+cd /home/user/kurata2026/research825ryu/experiment_1216 &&
+python3.10 -m venv .venv &&
+.venv/bin/python -m pip install -r requirements.txt &&
+.venv/bin/python -m pip check
+```
+
+`ensurepip is not available` と表示される場合は、Ubuntuで `sudo apt install python3.10-venv` を実行してからやり直します。環境を用意した後、毎回ライブラリを再インストールする必要はありません。
+
+参照元は親フォルダの `MvAl-MFP(prior_research)/` です。このUbuntuではGitに記録されたコミット `7dc3c22f53f8d191a2c1287a75cdec57803c4ce9` を配置します。別環境でフォルダが空の場合は、次で取得します。
+
+```bash
+git -C .. submodule update --init -- 'MvAl-MFP(prior_research)'
+```
+
+`RawData/PPTPP/sequence.fasta`、`RawData/PPTPP/labels.csv`、`dataset/PPTPP/labels.txt`、`dataset/example/` が必要です。参照元の依存ライブラリを別途インストールする必要はありません。
+
+実行環境の確認は次で行います。
+
+```bash
+python -m pip check &&
+python -c "from importlib.metadata import version; print({k: version(k) for k in ['numpy', 'scikit-learn', 'iterative-stratification', 'lightgbm', 'xgboost', 'catboost', 'pandas']})" &&
+python test_pipeline.py
+```
+
+`test_pipeline.py` は一時フォルダの小規模な合成データで学習・予測・集計を確認します。本実験の学習や結果の更新は行いません。
+
+**このUbuntuでの確認結果（2026年12月16日）**　Python 3.10.12、NumPy 1.26.4、scikit-learn 1.7.2、iterative-stratification 0.1.9、LightGBM 4.6.0、XGBoost 3.2.0、CatBoost 1.2.10、pandas 2.3.3 を導入済みです。依存関係の検査と合成データテストに成功し、`prepare` は4,386配列・10シード・6特徴量の照合を通過しました。既存の準備済み結果を再利用し、`pilot` と `run` はまだ実行していません。
+
+次は仮想環境を有効化して手順2の `python main.py pilot` を実行します。有効化せずに実行する場合は、次を使ってください。
+
+```bash
+cd /home/user/kurata2026/research825ryu/experiment_1216 &&
+.venv/bin/python main.py pilot
+```
 
 ## 1　配列とラベルを照合し、分割を保存する
 
